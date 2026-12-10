@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0007
+---
+
 # Plinth with the Label on its side wall
 
 The Model stands on a constant-height Plinth with a flat bottom. The Terrain rises above it, and the Label sits on the vertical Plinth wall, curved on a circle and flat on each hexagon face. This replaces a plain minimum-thickness base.

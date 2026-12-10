@@ -9,11 +9,11 @@ Live site: https://carseven.github.io/trail-gpx-to-print/ (work in progress)
 - Print on one color and paint later. Multi-color export is also supported.
 - Default printer profile: Bambu Lab A1. Every printer limit is editable.
 - Every setting has a default and a control.
-- A standing hexagon or circle with a plinth, for tables and shelves. A frame option comes later.
+- A standing hexagon or circle on a solid base with a trophy-style nameplate, for tables and shelves. A frame option comes later.
 
 ## Status
 
-The first slice works: load a GPX, preview the 3D relief, edit every setting, and download a single-color STL. Multi-color export, Water, Forest, Roads, and the Label are next. See [docs/spec.md](docs/spec.md) for the build order.
+The first slice works: load a GPX, preview the 3D relief, edit every setting, and download a single-color STL. The nameplate, real map features (towns, roads, forest, water), place names, and multi-color export are next. See [docs/spec.md](docs/spec.md) for the build order.
 
 ## Docs
 

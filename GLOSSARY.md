@@ -21,7 +21,7 @@ _Avoid_: bounding box, extent, viewport
 ### Model
 
 **Model**:
-The complete printable object: Plinth, Terrain, Trail, and any enabled Elements and Label.
+The complete printable object: Base, Nameplate, Terrain, Trail, Start-finish marker, and any enabled Elements and Place names.
 _Avoid_: map, print, tile
 
 **Body**:
@@ -32,25 +32,37 @@ _Avoid_: part, object, mesh
 The outline of the Model seen from above: circle or hexagon.
 _Avoid_: outline, footprint
 
-**Plinth**:
-The constant-height base under the Terrain. Its side wall carries the Label.
-_Avoid_: base, pedestal, shell
+**Base**:
+The solid block under the lowest Terrain point, with a flat bottom. Its thickness is the Base thickness.
+_Avoid_: plinth, pedestal, shell
+
+**Nameplate**:
+The sloped plate on the front of the Base. It carries the Title and the chosen Statistics as raised text. It is straight on a hexagon and follows the curve on a circle.
+_Avoid_: label, caption, plaque
+
+**Title**:
+The editable name of the route. It starts as the GPX name and appears on the Nameplate.
+_Avoid_: heading, route name
 
 **Terrain**:
-The relief surface above the Plinth, shaped by elevation data.
+The relief surface above the Base, shaped by elevation data.
 _Avoid_: heightmap, ground
 
 **Trail**:
 The raised ridge on the Terrain that follows the Track. The user paints it orange.
 _Avoid_: path, line, route
 
-**Element**:
-An optional map feature with its own Body: Water, Forest, or Roads.
-_Avoid_: layer, feature
+**Start-finish marker**:
+The marker at the ends of the Trail. A route whose two ends meet gets one combined marker.
+_Avoid_: pin, flag, waypoint
 
-**Label**:
-The text on the Plinth wall: a title plus selected Statistics.
-_Avoid_: caption, text band
+**Element**:
+An optional real-world map feature with its own Body: Water, Forest, Towns, Roads, or Paths. Features too small to print are widened to a printable minimum.
+_Avoid_: layer, feature, marker
+
+**Place name**:
+The name of a town, village, or peak, printed as raised letters on the Terrain. The user picks which names to include.
+_Avoid_: label, annotation
 
 **Relief**:
 The height difference between the lowest and the highest Terrain point in the Model.
@@ -59,6 +71,10 @@ _Avoid_: amplitude
 **Vertical exaggeration**:
 The factor that scales Terrain heights against the horizontal scale.
 _Avoid_: elevation scale, z-scale
+
+**Relief multiplier**:
+A user factor applied on top of the Vertical exaggeration.
+_Avoid_: height scale
 
 ### Printing
 
@@ -76,7 +92,8 @@ _Avoid_: AMS slot, material, extruder
 The Body colors shown in the preview as a painting guide while in Single-color mode. They never reach the export.
 
 **Paint Reference**:
-A PNG with a top view in Reference colors and a legend of color swatches with hex codes.
+A PNG with a top view in Reference colors, like a printed map, with Place names and no legend.
+_Avoid_: legend, key
 
 **Printer Profile**:
 The machine limits the Model is checked against: bed size, nozzle size, minimum line width, and maximum colors.
