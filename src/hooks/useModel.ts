@@ -27,7 +27,9 @@ function geometryKeyOf(settings: Settings, plate: PlateContent): string {
   const { color: _trailColor, ...trail } = settings.trail
   const { color: _plateColor, ...nameplate } = settings.nameplate
   const { startColor: _start, finishColor: _finish, ...markers } = settings.markers
-  return JSON.stringify([settings.shape, settings.base, terrain, trail, settings.mesh, nameplate, markers, plate])
+  const { showReferenceColors: _reference, pieces, ...exporting } = settings.export
+  const { explodedPreview: _exploded, ...cutting } = pieces
+  return JSON.stringify([settings.shape, settings.base, terrain, trail, settings.mesh, nameplate, markers, exporting, cutting, plate])
 }
 
 // Rebuilds the Model in a Web Worker whenever the Track, the Nameplate words, or a geometry setting changes.

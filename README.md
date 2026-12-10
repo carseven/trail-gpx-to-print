@@ -13,7 +13,7 @@ Live site: https://carseven.github.io/trail-gpx-to-print/ (work in progress)
 
 ## Status
 
-The first slices work: load a GPX, preview the 3D relief with a trophy-style nameplate and start and finish markers, edit every setting, and download a single-color STL. Single Extruder Mode (separate pieces in one 3MF) is next, then multi-color export. See [docs/spec.md](docs/spec.md) for the build order.
+The first slices work: load a GPX, preview the 3D relief with a trophy-style nameplate and start and finish markers, edit every setting, and download a single-color STL, or the separate pieces for a one-color-at-a-time printer (Single Extruder Mode, one 3MF). Multi-color export is next. See [docs/spec.md](docs/spec.md) for the build order.
 
 ## Docs
 
@@ -34,7 +34,7 @@ pnpm dev
 
 ## Credits
 
-Terrain data: [Mapterhorn](https://mapterhorn.com). Nameplate font: [Inter](https://rsms.me/inter/) by The Inter Project Authors, under the SIL Open Font License (see `src/assets/fonts/Inter-OFL.txt`). Libraries: [opentype.js](https://github.com/opentypejs/opentype.js) and [earcut](https://github.com/mapbox/earcut). The idea follows [TrailPrint3D](https://trailprint3d.com). This project shares no code with it.
+Terrain data: [Mapterhorn](https://mapterhorn.com). Nameplate font: [Inter](https://rsms.me/inter/) by The Inter Project Authors, under the SIL Open Font License (see `src/assets/fonts/Inter-OFL.txt`). Libraries: [opentype.js](https://github.com/opentypejs/opentype.js), [earcut](https://github.com/mapbox/earcut), [Manifold](https://github.com/elalish/manifold) for the cutouts of Single Extruder Mode, and [fflate](https://github.com/101arrowz/fflate) for the 3MF zip. The idea follows [TrailPrint3D](https://trailprint3d.com). This project shares no code with it.
 
 ## License
 

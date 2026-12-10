@@ -7,11 +7,13 @@ import type { Body } from '../core/types'
 interface ViewerProps {
   bodies: Body[]
   colors: Record<Body['id'], string>
+  // How far to lift a body along z. The exploded preview uses it to show the pieces apart.
+  lift: Partial<Record<Body['id'], number>>
   sizeMm: number
   heightMm: number
 }
 
-function BodyMesh({ body, color }: { body: Body; color: string }) {
+function BodyMesh({ body, color, lift }: { body: Body; color: string; lift: number }) {
   const geometry = useMemo(() => {
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(body.mesh.positions, 3))
@@ -21,13 +23,13 @@ function BodyMesh({ body, color }: { body: Body; color: string }) {
   }, [body.mesh])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
-    <mesh geometry={geometry}>
+    <mesh geometry={geometry} position={[0, 0, lift]}>
       <meshStandardMaterial color={color} roughness={0.85} metalness={0} />
     </mesh>
   )
 }
 
-export function Viewer({ bodies, colors, sizeMm, heightMm }: ViewerProps) {
+export function Viewer({ bodies, colors, lift, sizeMm, heightMm }: ViewerProps) {
   // Stable objects: a new camera object on every render would reset the camera position the user orbited to.
   const [camera] = useState(() => ({
     up: [0, 0, 1] as [number, number, number],
@@ -46,7 +48,7 @@ export function Viewer({ bodies, colors, sizeMm, heightMm }: ViewerProps) {
       <directionalLight position={[-sizeMm, -sizeMm * 0.6, sizeMm * 1.5]} intensity={2.4} />
       <directionalLight position={[sizeMm, sizeMm, sizeMm * 0.5]} intensity={0.6} />
       {bodies.map((body) => (
-        <BodyMesh key={body.id} body={body} color={colors[body.id]} />
+        <BodyMesh key={body.id} body={body} color={colors[body.id]} lift={lift[body.id] ?? 0} />
       ))}
       <OrbitControls makeDefault target={target} maxPolarAngle={Math.PI * 0.95} />
     </Canvas>

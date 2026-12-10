@@ -81,6 +81,22 @@ _Avoid_: height scale
 **Single-color mode**:
 The export merges all Bodies into one STL for one filament. The user paints the print later.
 
+**Single Extruder Mode**:
+The export cuts the Model into Pieces for a printer that prints one color at a time. The user prints each Piece alone and glues the Pieces together. It is a separate export mode from Single-color mode and from Multi-color mode.
+_Avoid_: separate mode, split mode
+
+**Piece**:
+One part that prints on its own in Single Extruder Mode: the Map piece, the Trail strip, and the Letters. The Map piece holds the Terrain, the Base, the Nameplate, and the markers.
+_Avoid_: part, body (a Body is an overlapping solid in Single-color mode)
+
+**Cutout**:
+The groove or recess in the Map piece where another Piece sits. It is as deep as the Cutout depth and wider than the Piece by the Fit gap.
+_Avoid_: slot, pocket
+
+**Fit gap**:
+The free space between a Piece and the wall of its Cutout, on every side, so the Piece fits after printing.
+_Avoid_: tolerance, clearance
+
 **Multi-color mode**:
 The export keeps each Body separate in one 3MF, each with its own Color Slot.
 

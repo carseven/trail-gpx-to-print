@@ -2,7 +2,7 @@
 
 export type ShapeKind = 'circle' | 'hexagon'
 export type TimeMode = 'moving' | 'elapsed'
-export type ExportMode = 'single-color' | 'multi-color'
+export type ExportMode = 'single-color' | 'separate-pieces' | 'multi-color'
 export type Units = 'metric' | 'imperial'
 
 export interface Settings {
@@ -94,6 +94,21 @@ export interface Settings {
     mode: ExportMode
     // In single-color mode, preview in element colors as a painting guide. The export stays single-color.
     showReferenceColors: boolean
+    // Single Extruder Mode: pieces for a printer that prints one color at a time. Each separate piece gets a cutout in the map.
+    pieces: {
+      // The Trail becomes a strip of its own, in a groove of the map.
+      trail: boolean
+      // The Nameplate letters become pieces of their own, in recesses of the plate.
+      letters: boolean
+      // How deep the cutouts go below the surface.
+      cutDepthMm: number
+      // Free space around a piece inside its cutout, so the piece fits.
+      gapMm: number
+      // The piece rests this far above the floor of its cutout.
+      floorClearanceMm: number
+      // The preview lifts the pieces out of their cutouts, so the fit can be checked.
+      explodedPreview: boolean
+    }
   }
   units: Units
 }
@@ -154,6 +169,10 @@ export const DEFAULT_SETTINGS: Settings = {
     elevationSmoothingPoints: 5,
     elevationThresholdM: 3,
   },
-  export: { mode: 'single-color', showReferenceColors: true },
+  export: {
+    mode: 'single-color',
+    showReferenceColors: true,
+    pieces: { trail: true, letters: true, cutDepthMm: 1, gapMm: 0.2, floorClearanceMm: 0.05, explodedPreview: true },
+  },
   units: 'metric',
 }

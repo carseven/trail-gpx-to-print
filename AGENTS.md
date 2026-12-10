@@ -1,6 +1,6 @@
 # Agent guide
 
-Trail GPX to Print is a client-side web app. It turns a GPX Track into a 3D-printable relief Model, exported as STL, with a Nameplate and start and finish markers. Single Extruder Mode, map Elements, Place names, and the multi-color 3MF export are still to build.
+Trail GPX to Print is a client-side web app. It turns a GPX Track into a 3D-printable relief Model with a Nameplate and start and finish markers. It exports a merged STL, or Single Extruder Mode Pieces in one 3MF. Map Elements, Place names, and the multi-color 3MF export are still to build.
 
 ## Read before acting
 

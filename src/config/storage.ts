@@ -37,6 +37,8 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): 
     if (merged.nameplate.placement !== 'start' && merged.nameplate.placement !== 'front') {
       merged.nameplate.placement = fresh.nameplate.placement
     }
+    // Multi-color is not built yet, so a save with it, or with an unknown mode, goes back to the default.
+    if (merged.export.mode !== 'single-color' && merged.export.mode !== 'separate-pieces') merged.export.mode = fresh.export.mode
     // The letters used to default to the plate grey, which is hard to read. Move those saves to the new default.
     if (merged.nameplate.color.toUpperCase() === OLD_NAMEPLATE_TEXT_COLOR) merged.nameplate.color = fresh.nameplate.color
     return merged

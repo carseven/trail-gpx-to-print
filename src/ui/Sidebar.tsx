@@ -28,6 +28,7 @@ interface SidebarProps {
   loadError: string | null
   warnings: string[]
   plateWarnings: string[]
+  pieceWarnings: string[]
   markersJoined: boolean
   canExport: boolean
   onFile: (file: File) => void
@@ -551,9 +552,64 @@ export function Sidebar(props: SidebarProps) {
           onChange={(v) => update((d) => void (d.export.mode = v))}
           options={[
             { value: 'single-color', label: strings.preview.singleColor },
+            { value: 'separate-pieces', label: strings.preview.separatePieces },
             { value: 'multi-color', label: strings.preview.multiColor, disabled: true },
           ]}
         />
+        {settings.export.mode === 'separate-pieces' && (
+          <>
+            <p className="hint">{strings.pieces.help}</p>
+            <CheckboxField
+              label={strings.pieces.trail}
+              checked={settings.export.pieces.trail}
+              onChange={(v) => update((d) => void (d.export.pieces.trail = v))}
+            />
+            <CheckboxField
+              label={strings.pieces.letters}
+              checked={settings.export.pieces.letters}
+              onChange={(v) => update((d) => void (d.export.pieces.letters = v))}
+            />
+            <NumberField
+              label={strings.pieces.gap}
+              unit="mm"
+              min={0}
+              max={1}
+              step={0.05}
+              value={settings.export.pieces.gapMm}
+              onChange={(v) => update((d) => void (d.export.pieces.gapMm = v))}
+            />
+            <NumberField
+              label={strings.pieces.depth}
+              unit="mm"
+              min={0.4}
+              max={5}
+              step={0.1}
+              value={settings.export.pieces.cutDepthMm}
+              onChange={(v) => update((d) => void (d.export.pieces.cutDepthMm = v))}
+            />
+            <CheckboxField
+              label={strings.pieces.exploded}
+              checked={settings.export.pieces.explodedPreview}
+              onChange={(v) => update((d) => void (d.export.pieces.explodedPreview = v))}
+            />
+            <Advanced>
+              <NumberField
+                label={strings.pieces.floorClearance}
+                unit="mm"
+                min={0}
+                max={0.5}
+                step={0.01}
+                value={settings.export.pieces.floorClearanceMm}
+                onChange={(v) => update((d) => void (d.export.pieces.floorClearanceMm = v))}
+              />
+            </Advanced>
+            {props.pieceWarnings.map((warning) => (
+              <p key={warning} className="warning">
+                {warning}
+              </p>
+            ))}
+          </>
+        )}
         <CheckboxField
           label={strings.preview.referenceColors}
           checked={settings.export.showReferenceColors}
@@ -575,7 +631,7 @@ export function Sidebar(props: SidebarProps) {
         ))}
         <div className="button-row">
           <button type="button" className="primary" disabled={!props.canExport} onClick={props.onExport}>
-            {strings.preview.download}
+            {settings.export.mode === 'separate-pieces' ? strings.preview.downloadPieces : strings.preview.download}
           </button>
           <button type="button" onClick={props.reset}>
             {strings.preview.reset}

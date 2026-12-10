@@ -197,6 +197,12 @@ importers:
       fast-xml-parser:
         specifier: ^5.12.1
         version: 5.12.1
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
+      manifold-3d:
+        specifier: ^4.0.0
+        version: 4.0.0
       opentype.js:
         specifier: ^2.0.0
         version: 2.0.0
@@ -933,6 +939,9 @@ packages:
 
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
+
+  manifold-3d@4.0.0:
+    resolution: {integrity: sha512-6N7Deai6HFLLBGp/wUiXgnj3FqWyRi0+H3iLKXM2IjnDjzQmSZnr2UgpR0iKNskxdWAj3R0Uh1sstOKi5rwv0w==}
 
   meshline@3.3.1:
     resolution: {integrity: sha512-/TQj+JdZkeSUOl5Mk2J7eLcYTLiQm2IDzmlSvYm7ov15anEcDJ92GHqqazxTSreeNgfnYu24kiEvvv0WlbCdFQ==}
@@ -1729,6 +1738,8 @@ snapshots:
   magic-string@1.4.5:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  manifold-3d@4.0.0: {}
 
   meshline@3.3.1(three@0.187.0):
     dependencies:

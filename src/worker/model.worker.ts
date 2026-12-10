@@ -1,9 +1,12 @@
 import { loadElevationGrid, planTileRange, tileCount } from '../core/dem'
 import { loadBundledFont } from '../core/font'
 import { planFrame } from '../core/frame'
-import { buildModel } from '../core/model'
+import { loadManifold } from '../core/manifold'
+import { buildModelParts } from '../core/model'
+import { cutIntoPieces } from '../core/pieces'
 import type { TextFont } from '../core/text'
 import { createTileFetcher } from '../core/tiles'
+import manifoldWasm from 'manifold-3d/manifold.wasm?url'
 import type { GenerateRequest, WorkerResponse } from './protocol'
 
 const fetchTile = createTileFetcher()
@@ -36,13 +39,19 @@ async function generate({ id, points, settings, plate }: GenerateRequest) {
   })
   // A newer request replaced this one while tiles were loading.
   if (id !== latestId) return
-  const model = buildModel(
+  const parts = buildModelParts(
     frame,
     (lon, lat) => grid.sample(lon, lat),
     settings,
     settings.nameplate.enabled ? { font: bundledFont(), content: plate } : undefined,
   )
-  const transfer = model.bodies.flatMap((b) => [b.mesh.positions.buffer, b.mesh.indices.buffer])
+  // Single Extruder Mode cuts the Model into pieces with a geometry engine that loads only when this mode is on.
+  const model = settings.export.mode === 'separate-pieces' ? cutIntoPieces(await loadManifold(manifoldWasm), parts, settings) : parts.model
+  if (id !== latestId) return
+  const transfer = [
+    ...model.bodies.flatMap((b) => [b.mesh.positions.buffer, b.mesh.indices.buffer]),
+    ...(model.pieces?.flatLetters ? [model.pieces.flatLetters.positions.buffer, model.pieces.flatLetters.indices.buffer] : []),
+  ]
   post({ type: 'done', id, model, zoom: range.z, tiles: total }, transfer)
 }
 

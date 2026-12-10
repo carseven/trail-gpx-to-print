@@ -22,6 +22,7 @@ A personal web tool. The user loads a GPX file and gets a 3D-printable Model: a 
 5. **Preview** in 3D with shaded relief and the Trail in orange. The preview uses no external map imagery.
 6. **Export** by mode.
    - Single-color: one merged STL.
+   - Single Extruder Mode: one 3MF with every Piece as its own object. See [Single Extruder Mode](#single-extruder-mode).
    - Multi-color: one 3MF with named Bodies and one Color Slot per Body. Warn when the Body count exceeds the Printer Profile color limit.
    - Single-color mode can show Reference colors in the preview and offers a Paint Reference PNG. The STL stays single-color.
 
@@ -45,6 +46,19 @@ A sloped plate on one wall of the Base, like a trophy plate. It is as wide as th
 - **Contents.** The Title starts as the GPX name and is editable. Each value (distance, Elevation gain, Elevation loss, maximum elevation, time) has a checkbox and editable text. Unchecked values disappear and the rest re-centre.
 - **Long titles.** A Title that does not fit shrinks to 65% of its size (never below 3 mm), then wraps to two lines, then ends with "…" and a warning.
 - **Colors.** The Nameplate text is its own Body in multi-color mode. Its default color is black (`#111111`), so it reads clearly on the grey plate. The plate itself uses the Base color.
+
+## Single Extruder Mode
+
+For a printer that prints one color at a time. The idea follows the mode of the same name in TrailPrint3D. The export is one 3MF with every Piece as its own named and colored object. The user prints each Piece in its own filament, then glues the Trail strip and the Letters into their Cutouts. See [ADR 0009](adr/0009-single-extruder-pieces-with-boolean-cuts.md).
+
+- **Pieces.** The Map piece always exists. It holds the Terrain, the Base, the Nameplate, and the start and finish markers, in the Terrain color. The Trail strip and the Letters are separate Pieces by default, and each has a switch. A Piece that is switched off, or that cannot be cut, stays fused into the Map piece.
+- **Cutouts.** The Trail strip sits in a groove, and each letter sits in a recess in the plate. The cuts are 3D boolean operations in the geometry engine Manifold, which loads only when this mode is on. The Cutout is 1 mm deep. The Fit gap is 0.2 mm on every side of a Piece, and also at the two ends of the groove. A Piece rests 0.05 mm above the floor of its Cutout. The Trail strip is as high above the Terrain as the Trail height setting says. The Letters stand as high above the plate as the letter height says.
+- **Plate recess depth.** The plate is a wedge, thin at the front. The recess depth shrinks so that at least 0.4 mm of plate stays under the lowest line of text. When even 0.4 mm of recess does not fit, the letters stay fused into the Map piece and the app says why.
+- **Layout.** Each Piece lies on the bed with its lowest point at z = 0, in rows with 8 mm between Pieces. The group sits in the middle of the bed when everything fits. Otherwise it starts at the corner, and the slicer can arrange the Pieces. The Letters lie flat. The Trail strip follows the relief, so it touches the bed at its lowest point and needs supports. The UI says so.
+- **Preview.** The exploded preview lifts the Trail strip and the Letters out of their Cutouts, so the user can check the fit. A switch turns it off.
+- **Path smoothness.** In this mode the Trail path stays smooth enough for the wider groove, so the groove has no folds in tight bends.
+- **Settings.** Trail strip and Letters switches, Fit gap, Cutout depth, Exploded preview, and the height above the Cutout floor (under More settings).
+- **Quality.** Every Piece is a closed solid. Vitest checks that Pieces do not overlap, that the strip has room on every side, and that the fallbacks work.
 
 ## Start-finish marker
 
@@ -76,7 +90,7 @@ Every exported Body is watertight: each edge touches exactly two faces. Vitest c
 
 1. **Done:** vertical slice. GPX in, then a hexagon or circle with Terrain, Base, and Trail, then STL out. It includes Statistics, editable settings saved in the browser, a printer bed warning, and a smooth Trail.
 2. **Done:** Title, Nameplate (hexagon and circle), Base thickness, Relief multiplier, and the Start-finish marker.
-3. Single Extruder Mode: separate pieces in one 3MF, for printers that print one color at a time.
+3. **Done:** Single Extruder Mode: separate Pieces in one 3MF, for printers that print one color at a time.
 4. Multi-color 3MF export, and the Paint Reference PNG.
 5. Preset import and export as JSON, and map zoom and pan.
 
@@ -102,6 +116,6 @@ Defaults the user did not confirm in the interview. Check them against `src/conf
 
 Technical items for the next steps:
 
-- Which Bambu Studio 3MF metadata assigns a filament to each Body. Run a spike with an A1 export.
+- Which Bambu Studio 3MF metadata assigns a filament to each Body. Run a spike with an A1 export. The Single Extruder 3MF carries names and display colors only, and its import into Bambu Studio is not verified yet.
 - The bundled font (Inter Bold, SIL Open Font License) is inlined in the app, so it loads without the network. Glyph outlines come from `opentype.js` (MIT) and `earcut` (ISC) triangulates them. opentype.js text shaping fails on Inter, so the app lays out the text itself.
 - Slice a real export in Bambu Studio. The slice has only passed the in-app and Vitest mesh checks so far.

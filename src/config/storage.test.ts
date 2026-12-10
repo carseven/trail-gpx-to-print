@@ -48,6 +48,15 @@ describe('loadSettings', () => {
     expect(loadSettings(storage(JSON.stringify({ nameplate: { placement: 'front' } }))).nameplate.placement).toBe('front')
   })
 
+  it('keeps the separate pieces export mode and its settings, and drops a mode that does not exist', () => {
+    const saved = { export: { mode: 'separate-pieces', pieces: { gapMm: 0.3 } } }
+    const settings = loadSettings(storage(JSON.stringify(saved)))
+    expect(settings.export.mode).toBe('separate-pieces')
+    expect(settings.export.pieces).toEqual({ ...DEFAULT_SETTINGS.export.pieces, gapMm: 0.3 })
+    expect(loadSettings(storage(JSON.stringify({ export: { mode: 'multi-color' } }))).export.mode).toBe('single-color')
+    expect(loadSettings(storage(JSON.stringify({ export: { mode: 'zip' } }))).export.mode).toBe('single-color')
+  })
+
   it('keeps the Title size of a save from before the text size was one setting', () => {
     expect(loadSettings(storage(JSON.stringify({ nameplate: { titleSizeMm: 7, statSizeMm: 4 } }))).nameplate.textSizeMm).toBe(7)
     expect(loadSettings(storage(JSON.stringify({ nameplate: { titleSizeMm: 7, textSizeMm: 6 } }))).nameplate.textSizeMm).toBe(6)

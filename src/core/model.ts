@@ -3,10 +3,19 @@ import { analyzeMesh } from './validate'
 import type { MapFrame } from './frame'
 import { buildMarkers } from './markers'
 import { buildTerrainMesh, buildTrailMesh, createSurfaceSampler, terrainLayout, topVertexCount } from './mesh'
-import { buildPlateMesh, buildPlateText, layoutPlate, plateGeometry, plateRotation, type PlateContent } from './nameplate'
+import {
+  buildPlateMesh,
+  buildPlateText,
+  layoutPlate,
+  plateGeometry,
+  plateRotation,
+  type PlateContent,
+  type PlateGeometry,
+  type PlateLayout,
+} from './nameplate'
 import { prepareTrailPath, trailStepMm } from './path'
 import type { TextFont } from './text'
-import type { Body, BodyId, TriMesh } from './types'
+import type { Body, BodyId, Point2, TriMesh } from './types'
 
 export interface ModelInfo {
   minElevationM: number
@@ -23,15 +32,42 @@ export interface ModelInfo {
   warnings: string[]
 }
 
+// The result of Single Extruder Mode: the pieces that print one color at a time.
+export interface PiecesResult {
+  // Which pieces came out separate. A piece that could not be cut stays fused into the map piece.
+  trail: boolean
+  letters: boolean
+  // The letters laid flat for printing, one shell per letter. Null when the letters are not separate.
+  flatLetters: TriMesh | null
+  warnings: string[]
+}
+
 export interface Model {
   bodies: Body[]
   info: ModelInfo
+  // Set when the Model was cut into pieces. The bodies are then the map piece, the Trail strip, and the letters.
+  pieces?: PiecesResult
 }
 
 // What the Nameplate needs to write text: the words, and the font that draws them.
 export interface PlateInput {
   content: PlateContent
   font: TextFont
+}
+
+// What Single Extruder Mode needs beyond the finished bodies. It stays in the worker.
+export interface PieceContext {
+  path: Point2[]
+  // The Trail path was prepared for a ridge this wide, so a wider cutout around it stays free of folds.
+  pathWidthMm: number
+  heightSmoothing: number
+  surfaceZ: (x: number, y: number) => number
+  plate: { font: TextFont; layout: PlateLayout; geometry: PlateGeometry } | null
+}
+
+export interface ModelParts {
+  model: Model
+  context: PieceContext
 }
 
 function boundsOf(meshes: TriMesh[]): { min: number[]; max: number[] } {
@@ -55,6 +91,16 @@ export function buildModel(
   settings: Settings,
   plate?: PlateInput,
 ): Model {
+  return buildModelParts(frame, elevationAt, settings, plate).model
+}
+
+// Builds the Model and keeps what Single Extruder Mode needs to cut it into pieces afterwards.
+export function buildModelParts(
+  frame: MapFrame,
+  elevationAt: (lon: number, lat: number) => number,
+  settings: Settings,
+  plate?: PlateInput,
+): ModelParts {
   const layout = terrainLayout(frame.kind, frame.circumRadiusMm, settings.mesh.resolutionMm)
   const count = topVertexCount(layout)
 
@@ -85,11 +131,14 @@ export function buildModel(
   const terrainMesh = buildTerrainMesh(layout, topZ)
   const surfaceZ = createSurfaceSampler(layout, topZ)
 
-  const step = trailStepMm(trail.widthMm)
+  // A separate Trail strip sits in a groove that is wider than the strip, so the path must stay smooth enough for the groove.
+  const { pieces } = settings.export
+  const pathWidthMm = settings.export.mode === 'separate-pieces' && pieces.trail ? trail.widthMm + 2 * pieces.gapMm : trail.widthMm
+  const step = trailStepMm(pathWidthMm)
   const path = prepareTrailPath(frame.trailMm, {
     toleranceMm: trail.simplifyToleranceMm,
     smoothingMm: trail.smoothingMm,
-    widthMm: trail.widthMm,
+    widthMm: pathWidthMm,
     stepMm: step,
   })
   const trailMesh = buildTrailMesh({
@@ -106,6 +155,7 @@ export function buildModel(
     ['trail', trailMesh],
   ]
   const warnings: string[] = []
+  let plateContext: PieceContext['plate'] = null
 
   if (nameplate.enabled) {
     const rotation = plateRotation(frame.kind, nameplate.placement, path[0])
@@ -115,7 +165,10 @@ export function buildModel(
       const layout = layoutPlate(plate.font, plate.content, geometry, nameplate)
       warnings.push(...layout.warnings)
       const text = buildPlateText(plate.font, layout, geometry, nameplate)
-      if (text.indices.length > 0) meshes.push(['text', text])
+      if (text.indices.length > 0) {
+        meshes.push(['text', text])
+        plateContext = { font: plate.font, layout, geometry }
+      }
     }
   }
 
@@ -131,16 +184,19 @@ export function buildModel(
   const bodies: Body[] = meshes.map(([id, mesh]) => ({ id, mesh, watertight: analyzeMesh(mesh).watertight }))
   const { min, max } = boundsOf(meshes.map(([, mesh]) => mesh))
   return {
-    bodies,
-    info: {
-      minElevationM: minE,
-      maxElevationM: maxE,
-      exaggeration,
-      reliefMm: (maxE - minE) * zScale,
-      sizeMm: { x: max[0]! - min[0]!, y: max[1]! - min[1]!, z: max[2]! - min[2]! },
-      trailPoints: path.length,
-      markersMerged,
-      warnings,
+    model: {
+      bodies,
+      info: {
+        minElevationM: minE,
+        maxElevationM: maxE,
+        exaggeration,
+        reliefMm: (maxE - minE) * zScale,
+        sizeMm: { x: max[0]! - min[0]!, y: max[1]! - min[1]!, z: max[2]! - min[2]! },
+        trailPoints: path.length,
+        markersMerged,
+        warnings,
+      },
     },
+    context: { path, pathWidthMm, heightSmoothing: trail.smoothingMm / step, surfaceZ, plate: plateContext },
   }
 }

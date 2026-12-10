@@ -1,6 +1,6 @@
 import { STAT_TEXT_SHARE, type Settings, type ShapeKind } from '../config/defaults'
 import { orientOutward } from './markers'
-import { extrudePolygons } from './solid'
+import { extrudePolygons, type PolygonWithHoles } from './solid'
 import { ellipsize, textPolygons, textWidthMm, type TextFont } from './text'
 import type { TriMesh } from './types'
 
@@ -284,14 +284,27 @@ export function layoutPlate(tf: TextFont, content: PlateContent, g: PlateGeometr
   return layout
 }
 
+export interface PlateLetterLine {
+  // The flat outlines of the letters of one line, as the font draws them. They sit on the baseline and read along x.
+  polygons: PolygonWithHoles[]
+  // Distance down the slope from the wall to the baseline.
+  baselineV: number
+}
+
+// The letter outlines of every line, before they are laid on the plate.
+export function plateLetters(tf: TextFont, layout: PlateLayout): PlateLetterLine[] {
+  return layout.lines.flatMap((line) => {
+    const polygons = textPolygons(tf, line.text, line.capMm, -line.widthMm / 2, 0)
+    return polygons.length === 0 ? [] : [{ polygons, baselineV: line.baselineV }]
+  })
+}
+
 // Raised letters for every placed line, as one closed body.
 export function buildPlateText(tf: TextFont, layout: PlateLayout, g: PlateGeometry, s: Settings['nameplate']): TriMesh {
   const positions: number[] = []
   const indices: number[] = []
-  for (const line of layout.lines) {
-    const polygons = textPolygons(tf, line.text, line.capMm, -line.widthMm / 2, 0)
-    if (polygons.length === 0) continue
-    const mesh = extrudePolygons(polygons, plateSurface(g, line.baselineV), -s.embedMm, s.textHeightMm)
+  for (const line of plateLetters(tf, layout)) {
+    const mesh = extrudePolygons(line.polygons, plateSurface(g, line.baselineV), -s.embedMm, s.textHeightMm)
     const offset = positions.length / 3
     for (const p of mesh.positions) positions.push(p)
     for (const i of mesh.indices) indices.push(i + offset)

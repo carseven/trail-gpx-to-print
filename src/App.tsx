@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type DragEvent } from 'react'
 import { useSettings } from './config/storage'
 import { GpxError, parseGpx } from './core/gpx'
+import { buildPiecesFile } from './core/piecesFile'
 import { computeStats } from './core/stats'
 import { encodeStl } from './core/stl'
 import { useModel } from './hooks/useModel'
@@ -14,13 +15,14 @@ import './App.css'
 
 const REFERENCE_FALLBACK = '#B8B8B8'
 
-function download(buffer: ArrayBuffer, fileName: string) {
-  const url = URL.createObjectURL(new Blob([buffer], { type: 'model/stl' }))
+function download(data: BlobPart, fileName: string, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }))
   const link = document.createElement('a')
   link.href = url
   link.download = fileName
   link.click()
-  URL.revokeObjectURL(url)
+  // Some browsers start the download after the click returns, so the address stays valid for a while.
+  setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }
 
 function App() {
@@ -96,11 +98,24 @@ function App() {
   const onExport = () => {
     if (!result) return
     const name = slugify(title) || 'trail'
-    download(encodeStl(result.model.bodies.map((b) => b.mesh)), `${name}-${settings.shape.kind}-${settings.shape.sizeMm}mm.stl`)
+    const size = `${settings.shape.kind}-${settings.shape.sizeMm}mm`
+    if (settings.export.mode === 'separate-pieces') {
+      const file = buildPiecesFile(result.model, settings, title || 'Trail')
+      if (file) download(file, `${name}-${size}-pieces.3mf`, 'model/3mf')
+      return
+    }
+    download(encodeStl(result.model.bodies.map((b) => b.mesh)), `${name}-${size}.stl`, 'model/stl')
   }
 
   const info = result?.model.info
   const closed = result?.model.bodies.every((b) => b.watertight)
+  // The exploded preview lifts the separate pieces out of their cutouts, so the fit can be checked.
+  const pieces = result?.model.pieces
+  const liftMm = info ? Math.max(8, info.sizeMm.z * 0.6) : 0
+  const lift =
+    pieces && settings.export.pieces.explodedPreview
+      ? { ...(pieces.trail ? { trail: liftMm } : {}), ...(pieces.letters ? { text: liftMm } : {}) }
+      : {}
 
   return (
     <div className="app" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
@@ -115,6 +130,7 @@ function App() {
         loadError={loadError}
         warnings={warnings}
         plateWarnings={info?.warnings ?? []}
+        pieceWarnings={pieces?.warnings ?? []}
         markersJoined={info?.markersMerged ?? false}
         canExport={Boolean(result) && !modelState.busy}
         onFile={onFile}
@@ -126,6 +142,7 @@ function App() {
           <Viewer
             bodies={result.model.bodies}
             colors={colors}
+            lift={lift}
             sizeMm={settings.shape.sizeMm}
             heightMm={info.sizeMm.z}
           />
