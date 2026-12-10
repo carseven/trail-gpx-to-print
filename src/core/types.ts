@@ -19,7 +19,7 @@ export interface TriMesh {
   indices: Uint32Array
 }
 
-export type BodyId = 'terrain' | 'trail'
+export type BodyId = 'terrain' | 'trail' | 'nameplate' | 'text' | 'start' | 'finish'
 
 export interface Body {
   id: BodyId

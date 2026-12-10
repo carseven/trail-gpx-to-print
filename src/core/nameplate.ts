@@ -1,0 +1,223 @@
+import type { Settings, ShapeKind } from '../config/defaults'
+import { orientOutward } from './markers'
+import { extrudePolygons } from './solid'
+import { ellipsize, textPolygons, textWidthMm, type TextFont } from './text'
+import type { TriMesh } from './types'
+
+const DEG = Math.PI / 180
+const MIN_SLOPE_DEG = 5
+const MAX_SLOPE_DEG = 60
+const MIN_EDGE_GAP = 0.2
+const SECTION_SPACING_MM = 0.4
+const SIDE_MARGIN_MM = 3
+const TOP_MARGIN_MM = 2
+// A Title that does not fit shrinks to this share of its size, but never below the smallest size that still prints well.
+const SMALL_TITLE_SHARE = 0.65
+const MIN_TITLE_MM = 3
+const MIN_STAT_MM = 2.2
+
+export interface PlateGeometry {
+  kind: ShapeKind
+  // Circumradius of the Shape: the wall radius of a circle, and the side length of a hexagon.
+  radius: number
+  baseThickness: number
+  frontEdge: number
+  slope: number
+  arc: number
+  embed: number
+  // How far the plate sticks out from the wall.
+  length: number
+  // Length of the sloped surface from the wall to the front edge.
+  slopeLength: number
+}
+
+export function plateGeometry(kind: ShapeKind, radius: number, baseThickness: number, s: Settings['nameplate']): PlateGeometry {
+  const slope = Math.min(MAX_SLOPE_DEG, Math.max(MIN_SLOPE_DEG, s.slopeDeg)) * DEG
+  const frontEdge = Math.max(0.2, Math.min(s.frontEdgeMm, baseThickness - MIN_EDGE_GAP))
+  const rise = baseThickness - frontEdge
+  return {
+    kind,
+    radius,
+    baseThickness,
+    frontEdge,
+    slope,
+    arc: Math.min(Math.PI, Math.max(10 * DEG, s.arcDeg * DEG)),
+    embed: s.embedMm,
+    length: rise / Math.tan(slope),
+    slopeLength: rise / Math.sin(slope),
+  }
+}
+
+function apothem(g: PlateGeometry): number {
+  return g.radius * Math.cos(Math.PI / 6)
+}
+
+// A position on the plate. `d` is the distance out from the wall, `z` the height, and `s` runs along the plate:
+// across the front face on a hexagon, and around the front arc on a circle (an angle from straight ahead).
+function plateAt(g: PlateGeometry, s: number, d: number, z: number): [number, number, number] {
+  if (g.kind === 'hexagon') return [s, -apothem(g) - d, z]
+  const theta = -Math.PI / 2 + s
+  const r = g.radius + d
+  return [r * Math.cos(theta), r * Math.sin(theta), z]
+}
+
+// The plate is a wedge: a pentagon profile swept along the front face (hexagon) or the front arc (circle).
+// The part behind the wall sinks into the solid below, so the plate fuses with it.
+export function buildPlateMesh(g: PlateGeometry): TriMesh {
+  const profile: [number, number][] = [
+    [-g.embed, 0],
+    [g.length, 0],
+    [g.length, g.frontEdge],
+    [0, g.baseThickness],
+    [-g.embed, g.baseThickness],
+  ]
+  const from = g.kind === 'hexagon' ? -g.radius / 2 : -g.arc / 2
+  const to = -from
+  const sections = g.kind === 'hexagon' ? 1 : Math.max(2, Math.ceil((g.arc * g.radius) / SECTION_SPACING_MM))
+
+  const positions: number[] = []
+  for (let k = 0; k <= sections; k++) {
+    const s = from + ((to - from) * k) / sections
+    for (const [d, z] of profile) positions.push(...plateAt(g, s, d, z))
+  }
+
+  const indices: number[] = []
+  const at = (k: number, i: number) => k * 5 + (i % 5)
+  for (let k = 0; k < sections; k++) {
+    for (let i = 0; i < 5; i++) {
+      indices.push(at(k, i), at(k, i + 1), at(k + 1, i + 1))
+      indices.push(at(k, i), at(k + 1, i + 1), at(k + 1, i))
+    }
+  }
+  for (let i = 1; i <= 3; i++) {
+    indices.push(at(0, 0), at(0, i + 1), at(0, i))
+    indices.push(at(sections, 0), at(sections, i), at(sections, i + 1))
+  }
+  return orientOutward({ positions: Float32Array.from(positions), indices: Uint32Array.from(indices) })
+}
+
+// Maps a flat letter point (x along the line, y up the slope) onto the plate. A line follows the curve on a circle.
+export function plateSurface(g: PlateGeometry, baselineV: number) {
+  const sin = Math.sin(g.slope)
+  const cos = Math.cos(g.slope)
+  const rowRadius = g.radius + baselineV * cos
+  return (x: number, y: number, height: number): [number, number, number] => {
+    const v = baselineV - y
+    const d = v * cos
+    const z = g.baseThickness - v * sin
+    if (g.kind === 'hexagon') return [x, -apothem(g) - d - height * sin, z + height * cos]
+    const theta = -Math.PI / 2 + x / rowRadius
+    const r = g.radius + d + height * sin
+    return [r * Math.cos(theta), r * Math.sin(theta), z + height * cos]
+  }
+}
+
+export interface PlateContent {
+  title: string
+  // Value rows, already written out with their units.
+  rows: string[]
+}
+
+export interface PlacedLine {
+  text: string
+  capMm: number
+  widthMm: number
+  // Distance down the slope from the wall to the baseline.
+  baselineV: number
+}
+
+export interface PlateLayout {
+  lines: PlacedLine[]
+  warnings: string[]
+}
+
+function wrapTwoLines(tf: TextFont, title: string, capMm: number, maxMm: number): string[] | null {
+  const words = title.split(/\s+/).filter(Boolean)
+  if (words.length < 2) return null
+  let best: string[] | null = null
+  for (let split = 1; split < words.length; split++) {
+    const lines = [words.slice(0, split).join(' '), words.slice(split).join(' ')]
+    const widest = Math.max(...lines.map((l) => textWidthMm(tf, l, capMm)))
+    if (widest <= maxMm && (!best || widest < Math.max(...best.map((l) => textWidthMm(tf, l, capMm))))) best = lines
+  }
+  return best
+}
+
+function stackLines(
+  rows: { text: string; capMm: number; gapBefore: number }[],
+  g: PlateGeometry,
+  tf: TextFont,
+): { lines: PlacedLine[]; height: number } {
+  const total = rows.reduce((sum, r, i) => sum + r.capMm + (i > 0 ? r.gapBefore : 0), 0)
+  const top = Math.max(TOP_MARGIN_MM, (g.slopeLength - total) / 2)
+  const lines: PlacedLine[] = []
+  let v = top
+  rows.forEach((r, i) => {
+    v += (i > 0 ? r.gapBefore : 0) + r.capMm
+    lines.push({ text: r.text, capMm: r.capMm, widthMm: textWidthMm(tf, r.text, r.capMm), baselineV: v })
+  })
+  return { lines, height: top + total + TOP_MARGIN_MM }
+}
+
+// Fits the Title and the value rows on the plate. The Title shrinks first, then wraps onto two lines, then ends with an ellipsis.
+export function layoutPlate(tf: TextFont, content: PlateContent, g: PlateGeometry, s: Settings['nameplate']): PlateLayout {
+  const available = (g.kind === 'hexagon' ? g.radius : g.radius * g.arc) - 2 * SIDE_MARGIN_MM
+  const warnings: string[] = []
+  const title = content.title.trim()
+
+  const statRows = content.rows
+    .filter((r) => r.trim() !== '')
+    .map((text) => {
+      let capMm = s.statSizeMm
+      while (textWidthMm(tf, text, capMm) > available && capMm > MIN_STAT_MM) capMm *= 0.92
+      const fitted = textWidthMm(tf, text, capMm) <= available ? text : ellipsize(tf, text, capMm, available)
+      if (fitted !== text) warnings.push('A value row is too long for the plate and was shortened.')
+      return { text: fitted, capMm, gapBefore: 0.6 * capMm }
+    })
+
+  const small = Math.min(s.titleSizeMm, Math.max(MIN_TITLE_MM, s.titleSizeMm * SMALL_TITLE_SHARE))
+  const candidates: { cap: number; lines: string[]; truncated: boolean }[] = []
+  if (title !== '') {
+    if (textWidthMm(tf, title, s.titleSizeMm) <= available) candidates.push({ cap: s.titleSizeMm, lines: [title], truncated: false })
+    if (textWidthMm(tf, title, small) <= available) candidates.push({ cap: small, lines: [title], truncated: false })
+    const wrapped = wrapTwoLines(tf, title, small, available)
+    if (wrapped) candidates.push({ cap: small, lines: wrapped, truncated: false })
+    candidates.push({ cap: small, lines: [ellipsize(tf, title, small, available)], truncated: true })
+  } else {
+    candidates.push({ cap: small, lines: [], truncated: false })
+  }
+
+  const build = (c: { cap: number; lines: string[] }) =>
+    stackLines(
+      [
+        ...c.lines.map((text, i) => ({ text, capMm: c.cap, gapBefore: 0.5 * c.cap * (i > 0 ? 1 : 0) })),
+        ...statRows.map((r, i) => ({ ...r, gapBefore: i === 0 && c.lines.length > 0 ? 0.45 * c.cap : r.gapBefore })),
+      ],
+      g,
+      tf,
+    )
+
+  // The first candidate whose lines also fit the plate from top to bottom wins. A hexagon plate or a circle plate is as tall as its slope.
+  const chosen = candidates.find((c) => build(c).height <= g.slopeLength) ?? candidates[candidates.length - 1]!
+  if (chosen.truncated) warnings.push('The title is too long, so it was shortened.')
+  const result = build(chosen)
+  if (result.height > g.slopeLength) {
+    warnings.push('The text is taller than the plate. Use a shorter title, fewer values, or a longer slope.')
+  }
+  return { lines: result.lines, warnings: [...new Set(warnings)] }
+}
+
+// Raised letters for every placed line, as one closed body.
+export function buildPlateText(tf: TextFont, layout: PlateLayout, g: PlateGeometry, s: Settings['nameplate']): TriMesh {
+  const positions: number[] = []
+  const indices: number[] = []
+  for (const line of layout.lines) {
+    const polygons = textPolygons(tf, line.text, line.capMm, -line.widthMm / 2, 0)
+    if (polygons.length === 0) continue
+    const mesh = extrudePolygons(polygons, plateSurface(g, line.baselineV), -s.embedMm, s.textHeightMm)
+    const offset = positions.length / 3
+    for (const p of mesh.positions) positions.push(p)
+    for (const i of mesh.indices) indices.push(i + offset)
+  }
+  return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) }
+}

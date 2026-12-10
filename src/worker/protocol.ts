@@ -1,11 +1,13 @@
 import type { Settings } from '../config/defaults'
 import type { Model } from '../core/model'
+import type { PlateContent } from '../core/nameplate'
 import type { TrackPoint } from '../core/types'
 
 export interface GenerateRequest {
   id: number
   points: TrackPoint[]
   settings: Settings
+  plate: PlateContent
 }
 
 export type WorkerResponse =

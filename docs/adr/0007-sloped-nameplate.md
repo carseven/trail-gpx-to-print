@@ -13,4 +13,4 @@ A sloped surface faces the viewer, so the text reads well from a shelf, and the 
 
 ## Consequences
 
-The print is about 22 mm deeper at the front. The plate has a thin 1 mm front edge, so it needs a minimum thickness. Curved text on a circle needs its own layout code.
+The print is about 25 mm deeper at the front with the default 10 mm base. The plate has a thin 1 mm front edge, so it needs a minimum thickness. Curved text on a circle needs its own layout code, which maps flat letters onto the curved surface.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Settings } from '../config/defaults'
 import type { Model } from '../core/model'
+import type { PlateContent } from '../core/nameplate'
 import type { TrackPoint } from '../core/types'
 import type { GenerateRequest, WorkerResponse } from '../worker/protocol'
 
@@ -20,8 +21,17 @@ export interface ModelState {
 const IDLE: ModelState = { result: null, busy: false, progress: null, error: null }
 const DEBOUNCE_MS = 250
 
-// Rebuilds the Model in a Web Worker whenever the Track or a geometry setting changes.
-export function useModel(points: TrackPoint[] | null, settings: Settings): ModelState {
+// Only settings that change the shape of the Model go in the key, so changing a color does not rebuild it.
+function geometryKeyOf(settings: Settings, plate: PlateContent): string {
+  const { color: _terrainColor, ...terrain } = settings.terrain
+  const { color: _trailColor, ...trail } = settings.trail
+  const { color: _plateColor, ...nameplate } = settings.nameplate
+  const { startColor: _start, finishColor: _finish, ...markers } = settings.markers
+  return JSON.stringify([settings.shape, settings.base, terrain, trail, settings.mesh, nameplate, markers, plate])
+}
+
+// Rebuilds the Model in a Web Worker whenever the Track, the Nameplate words, or a geometry setting changes.
+export function useModel(points: TrackPoint[] | null, settings: Settings, plate: PlateContent): ModelState {
   const [state, setState] = useState<ModelState>(IDLE)
   const workerRef = useRef<Worker | null>(null)
   const requestId = useRef(0)
@@ -54,11 +64,11 @@ export function useModel(points: TrackPoint[] | null, settings: Settings): Model
     }
   }, [])
 
-  const geometryKey = JSON.stringify([settings.shape, settings.plinth, settings.terrain, settings.trail, settings.mesh])
-  // The request effect reads the latest settings from here, and re-runs only when the geometry key changes.
-  const settingsRef = useRef(settings)
+  const geometryKey = geometryKeyOf(settings, plate)
+  // The request effect reads the latest values from here, and re-runs only when the geometry key changes.
+  const latest = useRef({ settings, plate })
   useEffect(() => {
-    settingsRef.current = settings
+    latest.current = { settings, plate }
   })
 
   useEffect(() => {
@@ -67,7 +77,7 @@ export function useModel(points: TrackPoint[] | null, settings: Settings): Model
     const id = requestId.current
     const timer = setTimeout(() => {
       setState((s) => ({ ...s, busy: true, error: null }))
-      const request: GenerateRequest = { id, points, settings: settingsRef.current }
+      const request: GenerateRequest = { id, points, settings: latest.current.settings, plate: latest.current.plate }
       workerRef.current?.postMessage(request)
     }, DEBOUNCE_MS)
     return () => clearTimeout(timer)

@@ -135,6 +135,21 @@ footer p {
   gap: 6px;
 }
 
+.toggle-text-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toggle-text-label label {
+  color: var(--text);
+}
+
+.toggle-text .note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .input-unit input {
   flex: 1;
   min-width: 0;

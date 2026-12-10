@@ -2,8 +2,19 @@ import { useRef } from 'react'
 import type { Settings } from '../config/defaults'
 import type { TrackStats } from '../core/stats'
 import { strings } from '../i18n/en'
-import { Advanced, CheckboxField, ColorField, NumberField, Section, SelectField, SliderField, TextField } from './fields'
+import {
+  Advanced,
+  CheckboxField,
+  ColorField,
+  NumberField,
+  Section,
+  SelectField,
+  SliderField,
+  TextField,
+  ToggleTextField,
+} from './fields'
 import { elevationFactor, formatDistance, formatDuration, formatElevation, speedFactor } from './format'
+import { PLATE_VALUE_KEYS, automaticPlateValues, type PlateValueKey } from './plate'
 import type { LoadedTrack } from './types'
 
 interface SidebarProps {
@@ -12,8 +23,12 @@ interface SidebarProps {
   reset: () => void
   track: LoadedTrack | null
   stats: TrackStats | null
+  title: string
+  onTitle: (title: string) => void
   loadError: string | null
   warnings: string[]
+  plateWarnings: string[]
+  markersJoined: boolean
   canExport: boolean
   onFile: (file: File) => void
   onSample: () => void
@@ -62,6 +77,7 @@ export function Sidebar(props: SidebarProps) {
   const { units } = settings
   const speedUnit = units === 'metric' ? 'km/h' : 'mph'
   const elevationUnit = units === 'metric' ? 'm' : 'ft'
+  const plateAutomatic: Record<PlateValueKey, string> = automaticPlateValues(stats, settings)
 
   return (
     <aside className="sidebar">
@@ -93,6 +109,7 @@ export function Sidebar(props: SidebarProps) {
         />
         <p className="hint">{strings.gpx.drop}</p>
         {track && <p className="status">{strings.gpx.loaded(track.name ?? track.fileName, track.points.length)}</p>}
+        {track && <TextField label={strings.nameplate.routeTitle} value={props.title} onChange={props.onTitle} />}
         {track?.kind === 'route' && <p className="warning">{strings.gpx.routeWarning}</p>}
         {props.loadError && (
           <p className="error" role="alert">
@@ -214,23 +231,23 @@ export function Sidebar(props: SidebarProps) {
             onChange={(v) => update((d) => void (d.terrain.exaggeration = v))}
           />
         )}
-        <NumberField
-          label={strings.terrain.plinth}
-          unit="mm"
-          min={0}
-          max={50}
-          step={0.5}
-          value={settings.plinth.heightMm}
-          onChange={(v) => update((d) => void (d.plinth.heightMm = v))}
+        <SliderField
+          label={strings.terrain.multiplier}
+          unit="×"
+          min={0.5}
+          max={5}
+          step={0.1}
+          value={settings.terrain.reliefMultiplier}
+          onChange={(v) => update((d) => void (d.terrain.reliefMultiplier = v))}
         />
         <NumberField
-          label={strings.terrain.minThickness}
+          label={strings.terrain.baseThickness}
           unit="mm"
-          min={0.4}
-          max={20}
-          step={0.2}
-          value={settings.terrain.minThicknessMm}
-          onChange={(v) => update((d) => void (d.terrain.minThicknessMm = v))}
+          min={2}
+          max={50}
+          step={0.5}
+          value={settings.base.thicknessMm}
+          onChange={(v) => update((d) => void (d.base.thicknessMm = v))}
         />
         <ColorField
           label={strings.terrain.color}
@@ -314,6 +331,148 @@ export function Sidebar(props: SidebarProps) {
             onChange={(v) => update((d) => void (d.trail.simplifyToleranceMm = v))}
           />
         </Advanced>
+      </Section>
+
+      <Section title={strings.nameplate.title}>
+        <CheckboxField
+          label={strings.nameplate.enabled}
+          checked={settings.nameplate.enabled}
+          onChange={(v) => update((d) => void (d.nameplate.enabled = v))}
+        />
+        {settings.nameplate.enabled && (
+          <>
+            {PLATE_VALUE_KEYS.map((key) => (
+              <ToggleTextField
+                key={key}
+                label={strings.nameplate[key]}
+                checked={settings.nameplate.show[key]}
+                onChecked={(v) => update((d) => void (d.nameplate.show[key] = v))}
+                value={settings.nameplate.texts[key] || plateAutomatic[key]}
+                onText={(text) => update((d) => void (d.nameplate.texts[key] = text === plateAutomatic[key] ? '' : text))}
+                disabled={plateAutomatic[key] === ''}
+                note={strings.nameplate.unavailable}
+              />
+            ))}
+            {props.plateWarnings.map((warning) => (
+              <p key={warning} className="warning">
+                {warning}
+              </p>
+            ))}
+            <Advanced>
+              <NumberField
+                label={strings.nameplate.slope}
+                unit="°"
+                min={5}
+                max={60}
+                step={1}
+                value={settings.nameplate.slopeDeg}
+                onChange={(v) => update((d) => void (d.nameplate.slopeDeg = v))}
+              />
+              <NumberField
+                label={strings.nameplate.frontEdge}
+                unit="mm"
+                min={0.4}
+                max={5}
+                step={0.2}
+                value={settings.nameplate.frontEdgeMm}
+                onChange={(v) => update((d) => void (d.nameplate.frontEdgeMm = v))}
+              />
+              {settings.shape.kind === 'circle' && (
+                <NumberField
+                  label={strings.nameplate.arc}
+                  unit="°"
+                  min={20}
+                  max={180}
+                  step={5}
+                  value={settings.nameplate.arcDeg}
+                  onChange={(v) => update((d) => void (d.nameplate.arcDeg = v))}
+                />
+              )}
+              <NumberField
+                label={strings.nameplate.textHeight}
+                unit="mm"
+                min={0.2}
+                max={3}
+                step={0.1}
+                value={settings.nameplate.textHeightMm}
+                onChange={(v) => update((d) => void (d.nameplate.textHeightMm = v))}
+              />
+              <NumberField
+                label={strings.nameplate.titleSize}
+                unit="mm"
+                min={2}
+                max={12}
+                step={0.5}
+                value={settings.nameplate.titleSizeMm}
+                onChange={(v) => update((d) => void (d.nameplate.titleSizeMm = v))}
+              />
+              <NumberField
+                label={strings.nameplate.statSize}
+                unit="mm"
+                min={2}
+                max={8}
+                step={0.5}
+                value={settings.nameplate.statSizeMm}
+                onChange={(v) => update((d) => void (d.nameplate.statSizeMm = v))}
+              />
+              <NumberField
+                label={strings.nameplate.embed}
+                unit="mm"
+                min={0}
+                max={2}
+                step={0.1}
+                value={settings.nameplate.embedMm}
+                onChange={(v) => update((d) => void (d.nameplate.embedMm = v))}
+              />
+              <ColorField
+                label={strings.nameplate.color}
+                value={settings.nameplate.color}
+                onChange={(v) => update((d) => void (d.nameplate.color = v))}
+              />
+            </Advanced>
+          </>
+        )}
+      </Section>
+
+      <Section title={strings.markers.title}>
+        <CheckboxField
+          label={strings.markers.enabled}
+          checked={settings.markers.enabled}
+          onChange={(v) => update((d) => void (d.markers.enabled = v))}
+        />
+        {settings.markers.enabled && (
+          <>
+            {props.markersJoined && <p className="hint">{strings.markers.joined}</p>}
+            <NumberField
+              label={strings.markers.size}
+              unit="mm"
+              min={1}
+              max={10}
+              step={0.5}
+              value={settings.markers.sizeMm}
+              onChange={(v) => update((d) => void (d.markers.sizeMm = v))}
+            />
+            <NumberField
+              label={strings.markers.merge}
+              unit="mm"
+              min={0}
+              max={20}
+              step={0.5}
+              value={settings.markers.mergeDistanceMm}
+              onChange={(v) => update((d) => void (d.markers.mergeDistanceMm = v))}
+            />
+            <ColorField
+              label={strings.markers.startColor}
+              value={settings.markers.startColor}
+              onChange={(v) => update((d) => void (d.markers.startColor = v))}
+            />
+            <ColorField
+              label={strings.markers.finishColor}
+              value={settings.markers.finishColor}
+              onChange={(v) => update((d) => void (d.markers.finishColor = v))}
+            />
+          </>
+        )}
       </Section>
 
       <Section title={strings.quality.title} defaultOpen={false}>

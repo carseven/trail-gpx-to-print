@@ -19,9 +19,21 @@ describe('loadSettings', () => {
   })
 
   it('ignores saved values of the wrong type', () => {
-    const settings = loadSettings(storage(JSON.stringify({ shape: { sizeMm: 'big' }, plinth: 5 })))
+    const settings = loadSettings(storage(JSON.stringify({ shape: { sizeMm: 'big' }, base: 5 })))
     expect(settings.shape.sizeMm).toBe(DEFAULT_SETTINGS.shape.sizeMm)
-    expect(settings.plinth).toEqual(DEFAULT_SETTINGS.plinth)
+    expect(settings.base).toEqual(DEFAULT_SETTINGS.base)
+  })
+
+  it('drops settings that no longer exist and fills the new ones', () => {
+    const old = { plinth: { heightMm: 8 }, label: { enabled: true }, terrain: { minThicknessMm: 1, color: '#112233' } }
+    const settings = loadSettings(storage(JSON.stringify(old))) as unknown as Record<string, Record<string, unknown>>
+    expect(settings.plinth).toBeUndefined()
+    expect(settings.label).toBeUndefined()
+    expect(settings.terrain!.minThicknessMm).toBeUndefined()
+    expect(settings.terrain!.color).toBe('#112233')
+    expect(settings.terrain!.reliefMultiplier).toBe(1)
+    expect(settings.base).toEqual({ thicknessMm: 10 })
+    expect(settings.nameplate!.enabled).toBe(true)
   })
 
   it('accepts a manual exaggeration factor but not an invalid one', () => {

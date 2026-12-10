@@ -3,11 +3,24 @@ import { DEFAULT_SETTINGS, type Settings } from '../config/defaults'
 import { planFrame } from './frame'
 import { buildModel } from './model'
 import { encodeStl } from './stl'
+import { loadTestFont } from './testFont'
 import type { TrackPoint } from './types'
+
+const font = loadTestFont()
+const plate = {
+  font,
+  content: { title: 'Valldigna extreme', rows: ['36.33 km   ·   7 h 40 min', '↑ 1460 m   ↓ 1461 m   max 766 m'] },
+}
 
 const loop: TrackPoint[] = Array.from({ length: 60 }, (_, i) => {
   const a = (i / 59) * Math.PI * 1.6
   return { lat: 46.5 + 0.03 * Math.sin(a), lon: 8 + 0.05 * Math.cos(a) * (1 + a / 8) }
+})
+
+// A route that ends where it starts.
+const closedLoop: TrackPoint[] = Array.from({ length: 80 }, (_, i) => {
+  const a = (i / 79) * Math.PI * 2
+  return { lat: 46.5 + 0.03 * Math.sin(a), lon: 8 + 0.05 * Math.cos(a) }
 })
 
 // A smooth mountain at the centre of the loop.
@@ -20,6 +33,12 @@ function settingsWith(patch: Partial<Settings['shape']> = {}): Settings {
     shape: { ...DEFAULT_SETTINGS.shape, sizeMm: 60, ...patch },
     mesh: { resolutionMm: 1 },
   }
+}
+
+// Terrain and Trail only, so the size checks do not include the Nameplate and the markers.
+function bareSettings(patch: Partial<Settings['shape']> = {}): Settings {
+  const s = settingsWith(patch)
+  return { ...s, nameplate: { ...s.nameplate, enabled: false }, markers: { ...s.markers, enabled: false } }
 }
 
 describe('planFrame', () => {
@@ -41,7 +60,7 @@ describe('planFrame', () => {
 })
 
 describe('buildModel', () => {
-  const settings = settingsWith({ kind: 'hexagon' })
+  const settings = bareSettings({ kind: 'hexagon' })
   const frame = planFrame(loop, settings.shape)
   const model = buildModel(frame, mountain, settings)
 
@@ -52,11 +71,11 @@ describe('buildModel', () => {
     ])
   })
 
-  it('stacks plinth, minimum thickness, relief and trail height', () => {
-    const { plinth, terrain, trail } = settings
-    const expected = plinth.heightMm + terrain.minThicknessMm + model.info.reliefMm + trail.heightMm
+  it('stacks base thickness, relief and trail height', () => {
+    const { base, trail } = settings
+    const expected = base.thicknessMm + model.info.reliefMm + trail.heightMm
     expect(model.info.sizeMm.z).toBeLessThanOrEqual(expected + 0.01)
-    expect(model.info.sizeMm.z).toBeGreaterThan(plinth.heightMm + terrain.minThicknessMm)
+    expect(model.info.sizeMm.z).toBeGreaterThan(base.thicknessMm)
   })
 
   it('clamps automatic exaggeration and accepts a manual value', () => {
@@ -69,6 +88,17 @@ describe('buildModel', () => {
     expect(manual.info.exaggeration).toBe(2)
   })
 
+  it('multiplies the exaggeration of either mode by the Relief multiplier', () => {
+    const doubled = buildModel(frame, mountain, { ...settings, terrain: { ...settings.terrain, reliefMultiplier: 2 } })
+    expect(doubled.info.exaggeration).toBeCloseTo(model.info.exaggeration * 2, 9)
+    expect(doubled.info.reliefMm).toBeCloseTo(model.info.reliefMm * 2, 6)
+    const manual = buildModel(frame, mountain, {
+      ...settings,
+      terrain: { ...settings.terrain, exaggeration: 1.5, reliefMultiplier: 3 },
+    })
+    expect(manual.info.exaggeration).toBeCloseTo(4.5, 9)
+  })
+
   it('fits the print size', () => {
     expect(model.info.sizeMm.x).toBeCloseTo(60, 0)
     expect(model.info.sizeMm.y).toBeCloseTo(60 * Math.cos(Math.PI / 6), 0)
@@ -78,6 +108,40 @@ describe('buildModel', () => {
     const flat = buildModel(frame, () => 100, settings)
     expect(flat.info.exaggeration).toBe(1)
     expect(flat.bodies.every((b) => b.watertight)).toBe(true)
+  })
+})
+
+describe('buildModel with the Nameplate and the markers', () => {
+  it.each(['hexagon', 'circle'] as const)('builds closed bodies for a %s, with a plate that sticks out of the front', (kind) => {
+    const settings = settingsWith({ kind, sizeMm: 150 })
+    const model = buildModel(planFrame(loop, settings.shape), mountain, settings, plate)
+    expect(model.bodies.map((b) => b.id)).toEqual(['terrain', 'trail', 'nameplate', 'text', 'start', 'finish'])
+    expect(model.bodies.every((b) => b.watertight)).toBe(true)
+    expect(model.info.warnings).toEqual([])
+    const bare = buildModel(planFrame(loop, settings.shape), mountain, bareSettings({ kind, sizeMm: 150 }))
+    const length = (settings.base.thicknessMm - settings.nameplate.frontEdgeMm) / Math.tan((settings.nameplate.slopeDeg * Math.PI) / 180)
+    expect(model.info.sizeMm.y - bare.info.sizeMm.y).toBeCloseTo(length, 1)
+  })
+
+  it('leaves out the plate text when no font is given, and the plate when it is off', () => {
+    const settings = settingsWith({ kind: 'hexagon' })
+    const frame = planFrame(loop, settings.shape)
+    expect(buildModel(frame, mountain, settings).bodies.map((b) => b.id)).toEqual(['terrain', 'trail', 'nameplate', 'start', 'finish'])
+    const off = { ...settings, nameplate: { ...settings.nameplate, enabled: false } }
+    expect(buildModel(frame, mountain, off, plate).bodies.map((b) => b.id)).toEqual(['terrain', 'trail', 'start', 'finish'])
+  })
+
+  it('draws separate markers for an open route and one shared marker for a loop', () => {
+    const settings = settingsWith({ kind: 'hexagon' })
+    expect(buildModel(planFrame(loop, settings.shape), mountain, settings).info.markersMerged).toBe(false)
+    expect(buildModel(planFrame(closedLoop, settings.shape), mountain, settings).info.markersMerged).toBe(true)
+  })
+
+  it('reports a Title that had to be shortened', () => {
+    const settings = settingsWith({ kind: 'hexagon' })
+    const long = { ...plate, content: { ...plate.content, title: 'Supercalifragilisticexpialidocious'.repeat(3) } }
+    const model = buildModel(planFrame(loop, settings.shape), mountain, settings, long)
+    expect(model.info.warnings.join(' ')).toContain('too long')
   })
 })
 

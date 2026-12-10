@@ -38,10 +38,10 @@ Show distance, Elevation gain, Elevation loss, maximum elevation, and time. Comp
 
 A sloped plate on the front of the Base, like a trophy plate. It is as wide as the front face, corner to corner, with triangular sides and no seam. On a circle it follows the curve: a sloped band along the front arc, with curved text. The default arc matches one hexagon face (about 60°) and is editable.
 
-- **Slope and size.** The slope is about 20° from the bed, and the front edge is at least 1 mm thick. The plate meets the Base at the Base thickness. At 150 mm it sticks out about 22 mm.
-- **Text.** Raised letters about 0.6 mm high in one bundled open-license bold font. Row 1 is the Title (about 7 mm tall). Rows 2 and 3 hold the chosen Statistics (about 3.5 mm tall).
+- **Slope and size.** The slope is 20° from the bed, and the front edge is 1 mm thick. The plate meets the Base at the Base thickness, so with the default 10 mm base it sticks out about 25 mm. The plate sinks 0.5 mm into the Base so the two fuse in a single-color print.
+- **Text.** Raised letters 0.6 mm high in the bundled bold font (Inter Bold, SIL Open Font License). Sizes are capital heights: the Title is 5 mm and each value row is 3 mm. Row 1 holds distance and time. Row 2 holds elevation gain, elevation loss, and max elevation. A value that is too wide shrinks to at least 2.2 mm.
 - **Contents.** The Title starts as the GPX name and is editable. Each value (distance, Elevation gain, Elevation loss, maximum elevation, time) has a checkbox and editable text. Unchecked values disappear and the rest re-centre.
-- **Long titles.** The Title shrinks to 4.5 mm letters, then wraps to two lines, then ends with "…" and a warning.
+- **Long titles.** A Title that does not fit shrinks to 65% of its size (never below 3 mm), then wraps to two lines, then ends with "…" and a warning.
 - **Colors.** The Nameplate text is its own Body in multi-color mode. It uses the Base color by default.
 
 ## Elements
@@ -60,11 +60,11 @@ Farmland and grass stay plain Terrain. Every Element is off by default, and the 
 
 ## Place names
 
-Raised letters on the Terrain, about 3.2 mm tall, for towns and villages (bold) and for peaks (name plus elevation). The Name picker lists the towns and peaks found in the Map Area, sorted by importance, with a search field and All / None buttons. It ticks the 6 biggest towns and the 8 highest peaks by default, and the user can tick any other name. The app places each name on a flat spot away from the Trail and from other names. The list marks a name that does not fit.
+Raised letters on the Terrain, with capitals about 3 mm tall, for towns and villages (bold) and for peaks (name plus elevation). The Name picker lists the towns and peaks found in the Map Area, sorted by importance, with a search field and All / None buttons. It ticks the 6 biggest towns and the 8 highest peaks by default, and the user can tick any other name. The app places each name on a flat spot away from the Trail and from other names. The list marks a name that does not fit.
 
 ## Start-finish marker
 
-A dome marks the start and a short pillar marks the finish, each about 3 mm wide, at the ends of the Trail. If the two ends are closer than one marker width on the print, the app draws one combined marker: a pillar with a ring at its base. The default colors are green for the start and red for the finish. The distance is editable.
+A dome marks the start and a short pillar marks the finish, at the ends of the Trail. Both are 3 mm wide, and the pillar rises 3 mm above the Terrain. The shapes sink into the Terrain so they fuse with it. If the two ends are closer than the merge distance on the print (3 mm by default), the app draws one combined marker at their midpoint: the pillar with a flat ring around its base, 0.5 mm clear of the pillar. The ring takes the start color and the pillar takes the finish color. The default colors are green for the start and red for the finish. Size, merge distance, and colors are editable.
 
 ## Settings and units
 
@@ -92,7 +92,7 @@ Every exported Body is watertight: each edge touches exactly two faces. Vitest c
 ## Build order
 
 1. **Done:** vertical slice. GPX in, then a hexagon or circle with Terrain, Base, and Trail, then STL out. It includes Statistics, editable settings saved in the browser, a printer bed warning, and a smooth Trail.
-2. Title, Nameplate, Base thickness, Relief multiplier, and the Start-finish marker.
+2. **Done:** Title, Nameplate (hexagon and circle), Base thickness, Relief multiplier, and the Start-finish marker.
 3. Elements (Water, Forest, Towns, Roads, Paths), with the finer mesh.
 4. Place names and the Name picker.
 5. Multi-color 3MF export, and the Paint Reference PNG.
@@ -120,7 +120,6 @@ Defaults the user did not confirm in the interview. Check them against `src/conf
 Technical items for the next steps:
 
 - Which Bambu Studio 3MF metadata assigns a filament to each Body. Run a spike with an A1 export.
-- The bundled font (an open-license bold sans-serif that covers Catalan and Spanish accents), and how to turn its letters into geometry, for example with `opentype.js` (MIT).
-- Curved text on the Nameplate band of a circle.
+- The bundled font (Inter Bold, SIL Open Font License) is decided. Glyph outlines come from `opentype.js` (MIT) and `earcut` (ISC) triangulates them. opentype.js text shaping fails on Inter, so the app lays out the text itself.
 - The vector tile zoom that matches the print resolution, and how to merge houses into built-up areas.
 - Slice a real export in Bambu Studio. The slice has only passed the in-app and Vitest mesh checks so far.

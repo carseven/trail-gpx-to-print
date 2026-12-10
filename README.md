@@ -13,7 +13,7 @@ Live site: https://carseven.github.io/trail-gpx-to-print/ (work in progress)
 
 ## Status
 
-The first slice works: load a GPX, preview the 3D relief, edit every setting, and download a single-color STL. The nameplate, real map features (towns, roads, forest, water), place names, and multi-color export are next. See [docs/spec.md](docs/spec.md) for the build order.
+The first slices work: load a GPX, preview the 3D relief with a trophy-style nameplate and start and finish markers, edit every setting, and download a single-color STL. Real map features (towns, roads, forest, water), place names, and multi-color export are next. See [docs/spec.md](docs/spec.md) for the build order.
 
 ## Docs
 
@@ -34,7 +34,7 @@ pnpm dev
 
 ## Credits
 
-Terrain data: [Mapterhorn](https://mapterhorn.com). Water, forest and road data: OpenStreetMap contributors through [OpenFreeMap](https://openfreemap.org). The idea follows [TrailPrint3D](https://trailprint3d.com). This project shares no code with it.
+Terrain data: [Mapterhorn](https://mapterhorn.com). Water, forest and road data: OpenStreetMap contributors through [OpenFreeMap](https://openfreemap.org). Nameplate font: [Inter](https://rsms.me/inter/) by The Inter Project Authors, under the SIL Open Font License (see `src/assets/fonts/Inter-OFL.txt`). Libraries: [opentype.js](https://github.com/opentypejs/opentype.js) and [earcut](https://github.com/mapbox/earcut). The idea follows [TrailPrint3D](https://trailprint3d.com). This project shares no code with it.
 
 ## License
 

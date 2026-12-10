@@ -22,14 +22,15 @@ export interface Settings {
     // Free space around the Track when the Map Area is fitted automatically.
     paddingRatio: number
   }
-  plinth: { heightMm: number }
+  // The solid block under the lowest Terrain point. The Nameplate rises to this height.
+  base: { thicknessMm: number }
   terrain: {
     exaggeration: 'auto' | number
     autoReliefMm: number
     autoMin: number
     autoMax: number
-    // Lowest Terrain point stays this far above the plinth top so recessed water never cuts into the plinth.
-    minThicknessMm: number
+    // Multiplies the exaggeration from either mode.
+    reliefMultiplier: number
     color: string
     // Highest tile zoom to request. The app picks a lower zoom when the print resolution needs less.
     maxZoom: number
@@ -56,16 +57,35 @@ export interface Settings {
     forest: { enabled: boolean; heightMm: number; color: string }
     roads: { enabled: boolean; heightMm: number; minWidthMm: number; color: string }
   }
-  label: {
+  nameplate: {
     enabled: boolean
-    style: 'raised' | 'inset'
-    depthMm: number
-    title: string
-    showDistance: boolean
-    showElevationGain: boolean
-    showElevationLoss: boolean
-    showTime: boolean
+    // Slope of the plate surface from the bed. The plate meets the Base at the Base thickness.
+    slopeDeg: number
+    // Thickness of the plate at its front edge.
+    frontEdgeMm: number
+    // Width of the plate on a circle, as an angle around the front. A hexagon plate fills the front face.
+    arcDeg: number
+    // Height of the raised letters above the plate.
+    textHeightMm: number
+    // Capital letter height of the Title. It shrinks, then wraps, when it does not fit.
+    titleSizeMm: number
+    // Capital letter height of the value rows.
+    statSizeMm: number
+    // Letters and plate sink this far into the solid below so they fuse in a single-color print.
+    embedMm: number
     color: string
+    show: { distance: boolean; time: boolean; gain: boolean; loss: boolean; maxElevation: boolean }
+    // Edited text per value. An empty string means the app writes the value from the Track.
+    texts: { distance: string; time: string; gain: string; loss: string; maxElevation: string }
+  }
+  markers: {
+    enabled: boolean
+    // Width of the dome and the pillar.
+    sizeMm: number
+    // Ends closer than this on the print share one combined marker.
+    mergeDistanceMm: number
+    startColor: string
+    finishColor: string
   }
   stats: {
     timeMode: TimeMode
@@ -94,13 +114,13 @@ export const DEFAULT_SETTINGS: Settings = {
     maxColors: 4,
   },
   shape: { kind: 'hexagon', sizeMm: 150, rotationDeg: 0, paddingRatio: 0.1 },
-  plinth: { heightMm: 8 },
+  base: { thicknessMm: 10 },
   terrain: {
     exaggeration: 'auto',
     autoReliefMm: 12,
     autoMin: 1,
     autoMax: 5,
-    minThicknessMm: 1,
+    reliefMultiplier: 1,
     color: TERRAIN_COLOR,
     maxZoom: 14,
     maxTiles: 16,
@@ -119,17 +139,20 @@ export const DEFAULT_SETTINGS: Settings = {
     forest: { enabled: false, heightMm: 0.4, color: '#2E7D32' },
     roads: { enabled: false, heightMm: 0.4, minWidthMm: 1, color: TERRAIN_COLOR },
   },
-  label: {
-    enabled: false,
-    style: 'raised',
-    depthMm: 0.6,
-    title: '',
-    showDistance: true,
-    showElevationGain: true,
-    showElevationLoss: true,
-    showTime: true,
+  nameplate: {
+    enabled: true,
+    slopeDeg: 20,
+    frontEdgeMm: 1,
+    arcDeg: 60,
+    textHeightMm: 0.6,
+    titleSizeMm: 5,
+    statSizeMm: 3,
+    embedMm: 0.3,
     color: TERRAIN_COLOR,
+    show: { distance: true, time: true, gain: true, loss: true, maxElevation: true },
+    texts: { distance: '', time: '', gain: '', loss: '', maxElevation: '' },
   },
+  markers: { enabled: true, sizeMm: 3, mergeDistanceMm: 3, startColor: '#2E9E4F', finishColor: '#D32F2F' },
   stats: {
     timeMode: 'moving',
     movingMinSpeedMps: 0.5,

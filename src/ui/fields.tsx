@@ -173,6 +173,50 @@ interface SectionProps {
   defaultOpen?: boolean
 }
 
+interface ToggleTextFieldProps {
+  label: string
+  checked: boolean
+  onChecked: (checked: boolean) => void
+  // The text shown when nothing was typed.
+  value: string
+  onText: (text: string) => void
+  disabled?: boolean
+  note?: string
+}
+
+// A checkbox with a text box beside it. The text box keeps what the user types while it has focus, even when it is empty.
+export function ToggleTextField({ label, checked, onChecked, value, onText, disabled, note }: ToggleTextFieldProps) {
+  const id = useId()
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <div className="field toggle-text">
+      <div className="toggle-text-label">
+        <input
+          id={`${id}-check`}
+          type="checkbox"
+          checked={checked && !disabled}
+          disabled={disabled}
+          onChange={(event) => onChecked(event.target.checked)}
+        />
+        <label htmlFor={`${id}-check`}>{label}</label>
+        {disabled && note && <span className="note">{note}</span>}
+      </div>
+      <input
+        id={id}
+        type="text"
+        aria-label={`${label} text`}
+        value={draft ?? value}
+        disabled={disabled || !checked}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          onText(event.target.value)
+        }}
+        onBlur={() => setDraft(null)}
+      />
+    </div>
+  )
+}
+
 export function Section({ title, children, defaultOpen = true }: SectionProps) {
   return (
     <details className="section" open={defaultOpen}>

@@ -6,6 +6,7 @@ import { encodeStl } from './core/stl'
 import { useModel } from './hooks/useModel'
 import { strings } from './i18n/en'
 import { slugify } from './ui/format'
+import { plateContent } from './ui/plate'
 import { Sidebar } from './ui/Sidebar'
 import type { LoadedTrack } from './ui/types'
 import { Viewer } from './ui/Viewer'
@@ -26,15 +27,20 @@ function App() {
   const { settings, update, reset } = useSettings()
   const [track, setTrack] = useState<LoadedTrack | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  // null means the Title follows the name in the GPX file.
+  const [titleEdit, setTitleEdit] = useState<string | null>(null)
 
   const points = track?.points ?? null
   const stats = useMemo(() => (points ? computeStats(points, settings.stats) : null), [points, settings.stats])
-  const modelState = useModel(points, settings)
+  const title = titleEdit ?? track?.name ?? track?.fileName.replace(/\.gpx$/i, '') ?? ''
+  const plate = useMemo(() => plateContent(title, stats, settings), [title, stats, settings])
+  const modelState = useModel(points, settings, plate)
   const result = modelState.result
 
   const loadText = useCallback((text: string, fileName: string) => {
     try {
       setTrack({ ...parseGpx(text), fileName })
+      setTitleEdit(null)
       setLoadError(null)
     } catch (error) {
       setLoadError(error instanceof GpxError ? error.message : 'The file could not be read.')
@@ -76,15 +82,21 @@ function App() {
   }, [result, settings.printer, settings.trail.widthMm])
 
   const showColors = settings.export.showReferenceColors || settings.export.mode === 'multi-color'
+  const paint = (color: string) => (showColors ? color : REFERENCE_FALLBACK)
   const colors = {
-    terrain: showColors ? settings.terrain.color : REFERENCE_FALLBACK,
-    trail: showColors ? settings.trail.color : REFERENCE_FALLBACK,
+    terrain: paint(settings.terrain.color),
+    trail: paint(settings.trail.color),
+    // The plate is part of the Base, so it shares the Terrain color.
+    nameplate: paint(settings.terrain.color),
+    text: paint(settings.nameplate.color),
+    start: paint(settings.markers.startColor),
+    finish: paint(settings.markers.finishColor),
   }
 
   const onExport = () => {
     if (!result) return
-    const base = slugify(track?.name ?? track?.fileName.replace(/\.gpx$/i, '') ?? 'trail') || 'trail'
-    download(encodeStl(result.model.bodies.map((b) => b.mesh)), `${base}-${settings.shape.kind}-${settings.shape.sizeMm}mm.stl`)
+    const name = slugify(title) || 'trail'
+    download(encodeStl(result.model.bodies.map((b) => b.mesh)), `${name}-${settings.shape.kind}-${settings.shape.sizeMm}mm.stl`)
   }
 
   const info = result?.model.info
@@ -98,8 +110,12 @@ function App() {
         reset={reset}
         track={track}
         stats={stats}
+        title={title}
+        onTitle={setTitleEdit}
         loadError={loadError}
         warnings={warnings}
+        plateWarnings={info?.warnings ?? []}
+        markersJoined={info?.markersMerged ?? false}
         canExport={Boolean(result) && !modelState.busy}
         onFile={onFile}
         onSample={onSample}

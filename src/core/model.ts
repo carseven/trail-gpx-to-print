@@ -1,23 +1,37 @@
 import type { Settings } from '../config/defaults'
 import { analyzeMesh } from './validate'
 import type { MapFrame } from './frame'
+import { buildMarkers } from './markers'
 import { buildTerrainMesh, buildTrailMesh, createSurfaceSampler, terrainLayout, topVertexCount } from './mesh'
+import { buildPlateMesh, buildPlateText, layoutPlate, plateGeometry, type PlateContent } from './nameplate'
 import { prepareTrailPath, trailStepMm } from './path'
-import type { Body, TriMesh } from './types'
+import type { TextFont } from './text'
+import type { Body, BodyId, TriMesh } from './types'
 
 export interface ModelInfo {
   minElevationM: number
   maxElevationM: number
+  // The factor that was applied: the automatic or manual value times the Relief multiplier.
   exaggeration: number
   // Relief of the Terrain in print millimetres, after exaggeration.
   reliefMm: number
   sizeMm: { x: number; y: number; z: number }
   trailPoints: number
+  // True when the two ends of the Trail met and share one marker.
+  markersMerged: boolean
+  // Problems with the Nameplate text, such as a Title that had to be shortened.
+  warnings: string[]
 }
 
 export interface Model {
   bodies: Body[]
   info: ModelInfo
+}
+
+// What the Nameplate needs to write text: the words, and the font that draws them.
+export interface PlateInput {
+  content: PlateContent
+  font: TextFont
 }
 
 function boundsOf(meshes: TriMesh[]): { min: number[]; max: number[] } {
@@ -39,6 +53,7 @@ export function buildModel(
   frame: MapFrame,
   elevationAt: (lon: number, lat: number) => number,
   settings: Settings,
+  plate?: PlateInput,
 ): Model {
   const layout = terrainLayout(frame.kind, frame.circumRadiusMm, settings.mesh.resolutionMm)
   const count = topVertexCount(layout)
@@ -54,18 +69,18 @@ export function buildModel(
     if (e > maxE) maxE = e
   }
 
-  const { terrain, plinth, trail } = settings
+  const { terrain, base, trail, nameplate, markers } = settings
   const reliefAt1x = (maxE - minE) * frame.scaleMmPerM
-  const exaggeration =
+  const baseExaggeration =
     terrain.exaggeration === 'auto'
       ? reliefAt1x <= 0
         ? 1
         : Math.max(terrain.autoMin, Math.min(terrain.autoMax, terrain.autoReliefMm / reliefAt1x))
       : terrain.exaggeration
+  const exaggeration = baseExaggeration * terrain.reliefMultiplier
   const zScale = frame.scaleMmPerM * exaggeration
-  const baseZ = plinth.heightMm + terrain.minThicknessMm
   const topZ = new Float32Array(count)
-  for (let v = 0; v < count; v++) topZ[v] = baseZ + (elevations[v]! - minE) * zScale
+  for (let v = 0; v < count; v++) topZ[v] = base.thicknessMm + (elevations[v]! - minE) * zScale
 
   const terrainMesh = buildTerrainMesh(layout, topZ)
   const surfaceZ = createSurfaceSampler(layout, topZ)
@@ -86,11 +101,34 @@ export function buildModel(
     surfaceZ,
   })
 
-  const bodies: Body[] = [
-    { id: 'terrain', mesh: terrainMesh, watertight: analyzeMesh(terrainMesh).watertight },
-    { id: 'trail', mesh: trailMesh, watertight: analyzeMesh(trailMesh).watertight },
+  const meshes: [BodyId, TriMesh][] = [
+    ['terrain', terrainMesh],
+    ['trail', trailMesh],
   ]
-  const { min, max } = boundsOf([terrainMesh, trailMesh])
+  const warnings: string[] = []
+
+  if (nameplate.enabled) {
+    const geometry = plateGeometry(frame.kind, frame.circumRadiusMm, base.thicknessMm, nameplate)
+    meshes.push(['nameplate', buildPlateMesh(geometry)])
+    if (plate) {
+      const layout = layoutPlate(plate.font, plate.content, geometry, nameplate)
+      warnings.push(...layout.warnings)
+      const text = buildPlateText(plate.font, layout, geometry, nameplate)
+      if (text.indices.length > 0) meshes.push(['text', text])
+    }
+  }
+
+  let markersMerged = false
+  if (markers.enabled) {
+    const result = buildMarkers({ surfaceZ }, path, markers, trail.embedMm)
+    if (result) {
+      markersMerged = result.merged
+      meshes.push(['start', result.start], ['finish', result.finish])
+    }
+  }
+
+  const bodies: Body[] = meshes.map(([id, mesh]) => ({ id, mesh, watertight: analyzeMesh(mesh).watertight }))
+  const { min, max } = boundsOf(meshes.map(([, mesh]) => mesh))
   return {
     bodies,
     info: {
@@ -100,6 +138,8 @@ export function buildModel(
       reliefMm: (maxE - minE) * zScale,
       sizeMm: { x: max[0]! - min[0]!, y: max[1]! - min[1]!, z: max[2]! - min[2]! },
       trailPoints: path.length,
+      markersMerged,
+      warnings,
     },
   }
 }
