@@ -159,11 +159,15 @@ export function buildModelParts(
 
   if (nameplate.enabled) {
     const rotation = plateRotation(frame.kind, nameplate.placement, path[0])
-    const geometry = plateGeometry(frame.kind, frame.circumRadiusMm, base.thicknessMm, nameplate, rotation)
-    meshes.push(['nameplate', buildPlateMesh(geometry)])
-    if (plate) {
-      const layout = layoutPlate(plate.font, plate.content, geometry, nameplate)
+    let geometry = plateGeometry(frame.kind, frame.circumRadiusMm, base.thicknessMm, nameplate, rotation)
+    const layout = plate ? layoutPlate(plate.font, plate.content, geometry, nameplate) : null
+    if (layout) {
+      // Auto-fit can flatten the slope, so the plate and its text follow the plate of the layout.
+      geometry = layout.geometry
       warnings.push(...layout.warnings)
+    }
+    meshes.push(['nameplate', buildPlateMesh(geometry)])
+    if (plate && layout) {
       const text = buildPlateText(plate.font, layout, geometry, nameplate)
       if (text.indices.length > 0) {
         meshes.push(['text', text])

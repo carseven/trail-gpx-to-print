@@ -15,6 +15,8 @@ const TOP_MARGIN_MM = 2
 const SMALL_TITLE_SHARE = 0.65
 const MIN_TITLE_MM = 3
 const MIN_STAT_MM = 2.2
+// Auto-fit never shrinks a value row below this, whatever the plate size.
+const SMALLEST_STAT_MM = 1
 
 export interface PlateGeometry {
   kind: ShapeKind
@@ -169,6 +171,8 @@ export interface PlacedLine {
 export interface PlateLayout {
   lines: PlacedLine[]
   warnings: string[]
+  // The plate the lines sit on. Auto-fit can make its slope flatter, so the plate is longer.
+  geometry: PlateGeometry
 }
 
 function wrapTwoLines(tf: TextFont, title: string, capMm: number, maxMm: number): string[] | null {
@@ -268,18 +272,80 @@ function layoutAtSize(tf: TextFont, content: PlateContent, g: PlateGeometry, siz
   if (result.height > g.slopeLength) {
     warnings.push('The text is taller than the plate. Use a shorter title, fewer values, or a longer slope.')
   }
-  return { lines: result.lines, warnings: [...new Set(warnings)] }
+  return { lines: result.lines, warnings: [...new Set(warnings)], geometry: g }
 }
 
-// The text size setting is the largest size. When the text does not fit the plate, all of it shrinks together
-// until it fits, down to the smallest size at which the value rows still print well.
+function withSlope(g: PlateGeometry, slope: number): PlateGeometry {
+  const rise = g.baseThickness - g.frontEdge
+  return { ...g, slope, length: rise / Math.tan(slope), slopeLength: rise / Math.sin(slope) }
+}
+
+// The plate with its slope lowered in 1° steps down to the flattest slope. A flatter slope makes a longer plate for the same Base.
+function flatterPlates(g: PlateGeometry): PlateGeometry[] {
+  const plates: PlateGeometry[] = []
+  const start = g.slope / DEG
+  for (let degrees = start - 1; degrees > MIN_SLOPE_DEG; degrees -= 1) plates.push(withSlope(g, degrees * DEG))
+  if (start > MIN_SLOPE_DEG) plates.push(withSlope(g, MIN_SLOPE_DEG * DEG))
+  return plates
+}
+
+function sizesDown(from: number, to: number): number[] {
+  const sizes = [from]
+  for (let size = from; size > to + 1e-9; ) {
+    size = Math.max(to, size * FIT_STEP)
+    sizes.push(size)
+  }
+  return sizes
+}
+
+// The text size setting is the largest size. With auto-fit on, a text that does not fit the plate changes in this order,
+// and the first step that fits wins:
+// 1. All the text shrinks together, down to value rows of MIN_STAT_MM, which still print well.
+// 2. The plate gets a flatter slope, so it is longer. This helps when the Base is thin or the model is small.
+// 3. The text shrinks further, down to value rows of SMALLEST_STAT_MM, with the flattest slope that lets it fit. This gets a warning.
+// With auto-fit off, the text keeps the text size and any overflow stays a warning.
 export function layoutPlate(tf: TextFont, content: PlateContent, g: PlateGeometry, s: Settings['nameplate']): PlateLayout {
-  const floor = Math.min(s.textSizeMm, MIN_STAT_MM / STAT_TEXT_SHARE)
-  let size = s.textSizeMm
-  let layout = layoutAtSize(tf, content, g, size)
-  while (layout.warnings.length > 0 && size > floor) {
-    size = Math.max(floor, size * FIT_STEP)
-    layout = layoutAtSize(tf, content, g, size)
+  const largest = s.textSizeMm
+  const first = layoutAtSize(tf, content, g, largest)
+  if (!s.autoFit || first.warnings.length === 0) return first
+
+  const readable = Math.min(largest, MIN_STAT_MM / STAT_TEXT_SHARE)
+  const smallest = Math.min(largest, SMALLEST_STAT_MM / STAT_TEXT_SHARE)
+  const flatter = flatterPlates(g)
+  const attempt = (size: number, plate: PlateGeometry) => {
+    const layout = layoutAtSize(tf, content, plate, size)
+    return layout.warnings.length === 0 ? { layout, size } : null
+  }
+
+  let found: { layout: PlateLayout; size: number } | null = null
+  for (const size of sizesDown(largest, readable)) {
+    found = attempt(size, g)
+    if (found) break
+  }
+  for (const plate of flatter) {
+    if (found) break
+    found = attempt(readable, plate)
+  }
+  for (const size of sizesDown(readable, smallest).slice(1)) {
+    if (found) break
+    for (const plate of [g, ...flatter]) {
+      found = attempt(size, plate)
+      if (found) break
+    }
+  }
+
+  // Nothing fits, so show the closest try: the smallest text on the flattest plate, with its warnings.
+  const { layout, size } = found ?? { layout: layoutAtSize(tf, content, flatter.at(-1) ?? g, smallest), size: smallest }
+  if (layout.geometry.slope < g.slope - 1e-9) {
+    const from = Math.round(g.slope / DEG)
+    const to = Math.round(layout.geometry.slope / DEG)
+    layout.warnings.push(
+      `The text did not fit the plate, so the plate slope is ${to}° instead of ${from}°. The plate is longer now. A thicker Base or a larger Size across also gives the text more room.`,
+    )
+  }
+  if (size < largest - 1e-9 && size * STAT_TEXT_SHARE < MIN_STAT_MM - 1e-9) {
+    const rows = (size * STAT_TEXT_SHARE).toFixed(1)
+    layout.warnings.push(`The text had to shrink a lot, so the value rows are only ${rows} mm tall and may not print well. Use a larger Size across, fewer values, or a shorter title.`)
   }
   return layout
 }

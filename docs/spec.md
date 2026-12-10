@@ -42,7 +42,12 @@ A sloped plate on one wall of the Base, like a trophy plate. It is as wide as th
 
 - **Slope and size.** The slope is 20° from the bed, and the front edge is 1 mm thick. The plate meets the Base at the Base thickness, so with the default 10 mm base it sticks out about 25 mm. The plate sinks 0.5 mm into the Base so the two fuse in a single-color print.
 - **Text.** Raised letters 0.6 mm high in the bundled bold font (Inter Bold, SIL Open Font License). One setting, the text size, sets all the text. It is the capital height of the Title, 5 mm by default, and each value row is 60% of it (3 mm by default). Row 1 holds distance and time. Row 2 holds elevation gain, elevation loss, and max elevation.
-- **Fitting.** The text size is the largest size. A value row that is too wide breaks between its values onto more lines. When the text still does not fit the plate, all the text shrinks together, never below value rows of 2.2 mm. All value lines always share one size. A single value wider than the plate ends with "…" and a warning.
+- **Fitting.** With "Fit the text to the plate" on (the default), the text size is the largest size. A value row that is too wide breaks between its values onto more lines. When the text does not fit the plate, the first of these steps that works wins:
+  1. All the text shrinks together, down to value rows of 2.2 mm.
+  2. The plate gets a flatter slope, down to 5°, so it is longer. The Base thickness and the front edge stay as they are. This is the fix for a small model with a thin Base, where the plate is short.
+  3. The text shrinks further, down to value rows of 1 mm, on the steepest slope that works. Value rows below 2.2 mm get a warning, because they may not print well.
+
+  Changes to the slope get a notice. With the option off, the text keeps the exact text size and the slope, and any overflow is only a warning. All value lines always share one size. A single value wider than the plate ends with "…" and a warning.
 - **Contents.** The Title starts as the GPX name and is editable. Each value (distance, Elevation gain, Elevation loss, maximum elevation, time) has a checkbox and editable text. Unchecked values disappear and the rest re-centre.
 - **Long titles.** A Title that does not fit shrinks to 65% of its size (never below 3 mm), then wraps to two lines, then ends with "…" and a warning.
 - **Colors.** The Nameplate text is its own Body in multi-color mode. Its default color is black (`#111111`), so it reads clearly on the grey plate. The plate itself uses the Base color.

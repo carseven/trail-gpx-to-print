@@ -64,8 +64,10 @@ export interface Settings {
     arcDeg: number
     // Height of the raised letters above the plate.
     textHeightMm: number
-    // Capital letter height of the Title. The value rows are STAT_TEXT_SHARE of it. The Title shrinks, then wraps, when it does not fit.
+    // Capital letter height of the Title. The value rows are STAT_TEXT_SHARE of it. With autoFit this is the largest size.
     textSizeMm: number
+    // Shrink all the text, as far as needed, until it fits the plate. The plate grows or shrinks with the Size across, so the text follows it.
+    autoFit: boolean
     // Letters and plate sink this far into the solid below so they fuse in a single-color print.
     embedMm: number
     color: string
@@ -157,6 +159,7 @@ export const DEFAULT_SETTINGS: Settings = {
     arcDeg: 60,
     textHeightMm: 0.6,
     textSizeMm: 5,
+    autoFit: true,
     embedMm: 0.3,
     color: NAMEPLATE_TEXT_COLOR,
     show: { distance: true, time: true, gain: true, loss: true, maxElevation: true },

@@ -154,10 +154,21 @@ describe('cutIntoPieces with some pieces switched off', () => {
   })
 
   it('keeps the letters fused and says why when the plate is too thin for recesses', () => {
-    const { model } = cut(settingsWith((s) => void (s.base.thicknessMm = 3)))
+    const thin = (s: Settings) => {
+      s.base.thicknessMm = 3
+      s.nameplate.autoFit = false
+    }
+    const { model } = cut(settingsWith(thin))
     expect(model.bodies.map((b) => b.id)).toEqual(['terrain', 'trail'])
     expect(model.pieces!.letters).toBe(false)
     expect(model.pieces!.warnings.join(' ')).toContain('too thin')
+    expect(model.bodies.every((b) => b.watertight)).toBe(true)
+  })
+
+  it('cuts the letter recesses on a thin Base when auto-fit flattens the plate', () => {
+    const { model } = cut(settingsWith((s) => void (s.base.thicknessMm = 3)))
+    expect(model.bodies.map((b) => b.id)).toEqual(['terrain', 'trail', 'text'])
+    expect(model.pieces!.letters).toBe(true)
     expect(model.bodies.every((b) => b.watertight)).toBe(true)
   })
 

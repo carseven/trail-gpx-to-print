@@ -351,8 +351,14 @@ export function Sidebar(props: SidebarProps) {
                 { value: 'front', label: strings.nameplate.placeFront },
               ]}
             />
+            <CheckboxField
+              label={strings.nameplate.autoFit}
+              checked={settings.nameplate.autoFit}
+              onChange={(v) => update((d) => void (d.nameplate.autoFit = v))}
+            />
+            {settings.nameplate.autoFit && <p className="hint">{strings.nameplate.autoFitHint}</p>}
             <SliderField
-              label={strings.nameplate.textSize}
+              label={settings.nameplate.autoFit ? strings.nameplate.textSizeFit : strings.nameplate.textSize}
               unit=" mm"
               min={2}
               max={12}

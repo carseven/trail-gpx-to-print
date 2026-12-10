@@ -227,7 +227,7 @@ describe('layoutPlate', () => {
 
   it('shortens a single value that is wider than the plate, even at the smallest size', () => {
     const narrow = plateGeometry('hexagon', 45, 10, s)
-    const wide = { title: 'x', rows: [{ items: ['a'.repeat(40)], separator: '' }] }
+    const wide = { title: 'x', rows: [{ items: ['a'.repeat(200)], separator: '' }] }
     const { lines, warnings } = layoutPlate(font, wide, narrow, s)
     expect(lines.at(-1)!.text.endsWith('…')).toBe(true)
     expect(warnings.join(' ')).toContain('too long')
@@ -257,10 +257,67 @@ describe('layoutPlate', () => {
     expect(layoutPlate(font, { title: '', rows: [] }, hexagon, s).lines).toEqual([])
   })
 
-  it('warns when the text cannot fit the height of a short plate', () => {
+  it('warns when the text cannot fit the height of a short plate and auto-fit is off', () => {
     const flatPlate = plateGeometry('hexagon', 75, 10, { ...s, slopeDeg: 60 })
-    const result = layoutPlate(font, content, flatPlate, s)
+    const result = layoutPlate(font, content, flatPlate, { ...s, autoFit: false })
     expect(result.warnings.join(' ')).toContain('taller than the plate')
+  })
+
+  it('fits a small model by shrinking all the text, with no cut text and no overflow', () => {
+    // A 75 mm model has a plate of 31.5 mm of usable width.
+    const small = plateGeometry('hexagon', 37.5, 10, s)
+    const { lines, warnings } = layoutPlate(font, content, small, s)
+    const titleLines = lines.filter((l) => l.capMm === lines[0]!.capMm).map((l) => l.text)
+    expect(titleLines.join(' ')).toBe(content.title)
+    expect(lines.some((l) => l.text.includes('…'))).toBe(false)
+    expect(warnings.join(' ')).not.toMatch(/too long|shortened|taller/)
+    for (const l of lines) expect(l.widthMm).toBeLessThanOrEqual(37.5 - 6 + 1e-6)
+    expect(lines.at(-1)!.baselineV).toBeLessThan(small.slopeLength - 1.9)
+    expect(lines[0]!.capMm).toBeLessThan(3.67)
+    expect(new Set(lines.slice(titleLines.length).map((l) => l.capMm)).size).toBe(1)
+  })
+
+  it('makes the plate longer with a flatter slope when the Base is thin, and keeps the text readable', () => {
+    // A 75 mm model with a thin Base: the plate is too short at the default slope.
+    const thin = plateGeometry('hexagon', 43.3, 5, s)
+    const old = layoutPlate(font, content, thin, { ...s, autoFit: false })
+    expect(old.warnings.join(' ')).toMatch(/taller than the plate|shortened/)
+
+    const fitted = layoutPlate(font, content, thin, s)
+    expect(fitted.geometry.slope).toBeLessThan(thin.slope)
+    expect(fitted.geometry.length).toBeGreaterThan(thin.length)
+    // The Base and the front edge stay as they are, so the plate still meets the Base at its thickness.
+    expect(fitted.geometry.baseThickness).toBe(thin.baseThickness)
+    expect(fitted.geometry.frontEdge).toBe(thin.frontEdge)
+    expect(fitted.geometry.length * Math.tan(fitted.geometry.slope)).toBeCloseTo(thin.baseThickness - thin.frontEdge, 6)
+    expect(fitted.lines.some((l) => l.text.includes('…'))).toBe(false)
+    expect(fitted.lines.at(-1)!.capMm).toBeGreaterThanOrEqual(2.2 - 1e-9)
+    expect(fitted.lines.at(-1)!.baselineV).toBeLessThan(fitted.geometry.slopeLength - 1.9)
+    expect(fitted.warnings.join(' ')).toContain('plate slope')
+    expect(fitted.warnings.join(' ')).not.toContain('may not print well')
+  })
+
+  it('leaves the slope alone when the text fits, and when auto-fit is off', () => {
+    expect(layoutPlate(font, content, hexagon, s).geometry).toBe(hexagon)
+    const thin = plateGeometry('hexagon', 43.3, 5, s)
+    expect(layoutPlate(font, content, thin, { ...s, autoFit: false }).geometry).toBe(thin)
+  })
+
+  it('warns when auto-fit had to shrink the value rows below a printable size', () => {
+    const tiny = plateGeometry('hexagon', 15, 10, s)
+    const { lines, warnings } = layoutPlate(font, content, tiny, s)
+    expect(lines.at(-1)!.capMm).toBeLessThan(2.2)
+    expect(warnings.join(' ')).toContain('may not print well')
+    // A roomy plate has no such warning.
+    expect(layoutPlate(font, content, hexagon, s).warnings).toEqual([])
+  })
+
+  it('keeps the exact text size when auto-fit is off, and says when it does not fit', () => {
+    const small = plateGeometry('hexagon', 37.5, 10, s)
+    const exact = layoutPlate(font, content, small, { ...s, autoFit: false })
+    expect(exact.lines.at(-1)!.capMm).toBeCloseTo(3, 6)
+    expect(exact.warnings.length).toBeGreaterThan(0)
+    expect(layoutPlate(font, content, hexagon, { ...s, autoFit: false })).toEqual(layoutPlate(font, content, hexagon, s))
   })
 })
 

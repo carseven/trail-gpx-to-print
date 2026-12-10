@@ -164,6 +164,27 @@ describe('buildModel with the Nameplate and the markers', () => {
     expect(buildModel(planFrame(closedLoop, settings.shape), mountain, settings).info.markersMerged).toBe(true)
   })
 
+  it('lengthens the plate on a small model with a thin Base, so the text fits it', () => {
+    const base = settingsWith({ kind: 'hexagon', sizeMm: 75 })
+    const settings: Settings = {
+      ...base,
+      base: { ...base.base, thicknessMm: 5 },
+      nameplate: { ...base.nameplate, placement: 'front' },
+    }
+    const frame = planFrame(loop, settings.shape)
+    const fitted = buildModel(frame, mountain, settings, plate)
+    const bare = buildModel(frame, mountain, { ...bareSettings({ kind: 'hexagon', sizeMm: 75 }), base: settings.base })
+    const defaultLength = (5 - settings.nameplate.frontEdgeMm) / Math.tan((settings.nameplate.slopeDeg * Math.PI) / 180)
+    expect(fitted.info.sizeMm.y - bare.info.sizeMm.y).toBeGreaterThan(defaultLength + 1)
+    expect(fitted.info.warnings.join(' ')).toContain('plate slope')
+    expect(fitted.info.warnings.join(' ')).not.toMatch(/too long|taller/)
+    expect(fitted.bodies.every((b) => b.watertight)).toBe(true)
+
+    const fixed = buildModel(frame, mountain, { ...settings, nameplate: { ...settings.nameplate, autoFit: false } }, plate)
+    expect(fixed.info.warnings.join(' ')).toMatch(/too long|taller|shortened/)
+    expect(fixed.info.warnings.join(' ')).not.toContain('plate slope')
+  })
+
   it('reports a Title that had to be shortened', () => {
     const settings = settingsWith({ kind: 'hexagon' })
     const long = { ...plate, content: { ...plate.content, title: 'Supercalifragilisticexpialidocious'.repeat(3) } }
