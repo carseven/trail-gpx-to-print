@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../config/defaults'
-import { buildPlateMesh, buildPlateText, layoutPlate, plateGeometry } from './nameplate'
+import { buildPlateMesh, buildPlateText, layoutPlate, plateGeometry, plateRotation } from './nameplate'
 import { loadTestFont } from './testFont'
 import { analyzeMesh } from './validate'
+
+const DEG = Math.PI / 180
 
 const font = loadTestFont()
 const s = DEFAULT_SETTINGS.nameplate
@@ -83,6 +85,90 @@ describe('buildPlateMesh', () => {
     expect(farthest).toBeCloseTo(75 + circle.length, 4)
     expect(nearest).toBeCloseTo(75 - circle.embed, 4)
     expect(widest).toBeCloseTo(circle.arc / 2, 4)
+  })
+})
+
+describe('plateRotation', () => {
+  it('keeps the plate at the front when asked, or when the start has no clear side', () => {
+    expect(plateRotation('hexagon', 'front', { x: 40, y: 10 })).toBe(0)
+    expect(plateRotation('circle', 'front', { x: 40, y: 10 })).toBe(0)
+    expect(plateRotation('hexagon', 'start', undefined)).toBe(0)
+    expect(plateRotation('circle', 'start', { x: 0.2, y: -0.3 })).toBe(0)
+  })
+
+  it('puts a circle plate straight in line with the start', () => {
+    // The plate is built facing -y, so a start straight down needs no turn, and a start to the right needs a quarter turn back.
+    expect(plateRotation('circle', 'start', { x: 0, y: -50 })).toBeCloseTo(0, 9)
+    expect(plateRotation('circle', 'start', { x: 50, y: 0 })).toBeCloseTo(90 * DEG, 9)
+    expect(plateRotation('circle', 'start', { x: 0, y: 50 })).toBeCloseTo(180 * DEG, 9)
+  })
+
+  it('snaps a hexagon plate to the face nearest the start', () => {
+    // Hexagon faces face 30°, 90°, 150°, … so the faces next to the front sit at 210° and 330°.
+    const near = (x: number, y: number) => {
+      const degrees = Math.round((plateRotation('hexagon', 'start', { x, y }) / DEG) * 1000) / 1000
+      return ((degrees % 360) + 360) % 360
+    }
+    expect(near(0, -50)).toBe(0)
+    expect(near(30, -50)).toBe(60)
+    expect(near(-30, -50)).toBe(300)
+    expect(near(50, 0)).toBe(120)
+    expect(near(0, 50)).toBe(180)
+    expect(near(-50, 5)).toBe(240)
+  })
+})
+
+describe('a turned plate', () => {
+  it('sits on the wall it was turned to and stays closed, for a hexagon and a circle', () => {
+    for (const [kind, rotation] of [
+      ['hexagon', 120 * DEG],
+      ['circle', 37 * DEG],
+    ] as const) {
+      const g = plateGeometry(kind, 75, 10, s, rotation)
+      const mesh = buildPlateMesh(g)
+      expect(analyzeMesh(mesh).watertight, kind).toBe(true)
+      // The plate centre line points away from the origin along the front direction turned by `rotation`.
+      const outward = { x: Math.cos(-Math.PI / 2 + rotation), y: Math.sin(-Math.PI / 2 + rotation) }
+      let farthest = 0
+      let centreX = 0
+      let centreY = 0
+      for (let i = 0; i < mesh.positions.length; i += 3) {
+        const x = mesh.positions[i]!
+        const y = mesh.positions[i + 1]!
+        farthest = Math.max(farthest, x * outward.x + y * outward.y)
+        centreX += x
+        centreY += y
+      }
+      const apothem = kind === 'hexagon' ? 75 * Math.cos(Math.PI / 6) : 75
+      expect(farthest, kind).toBeCloseTo(apothem + g.length, 3)
+      const count = mesh.positions.length / 3
+      expect((centreX / count) * outward.x + (centreY / count) * outward.y, kind).toBeGreaterThan(apothem)
+    }
+  })
+
+  it('turns the letters with the plate and keeps them on the surface', () => {
+    const rotation = 120 * DEG
+    const g = plateGeometry('hexagon', 75, 10, s, rotation)
+    const layout = layoutPlate(font, content, g, s)
+    const mesh = buildPlateText(font, layout, g, s)
+    expect(analyzeMesh(mesh).watertight).toBe(true)
+    const outward = { x: Math.cos(-Math.PI / 2 + rotation), y: Math.sin(-Math.PI / 2 + rotation) }
+    const sideways = { x: -outward.y, y: outward.x }
+    const apothem = 75 * Math.cos(Math.PI / 6)
+    const sin = Math.sin(g.slope)
+    const cos = Math.cos(g.slope)
+    for (let i = 0; i < mesh.positions.length; i += 3) {
+      const x = mesh.positions[i]!
+      const y = mesh.positions[i + 1]!
+      const z = mesh.positions[i + 2]!
+      const out = x * outward.x + y * outward.y - apothem
+      const side = x * sideways.x + y * sideways.y
+      expect(Math.abs(side)).toBeLessThanOrEqual(37.5 - 2.9)
+      // Height above the sloped surface stays between the embed depth and the letter height.
+      const above = (z - 10 + out * (sin / cos)) * cos
+      expect(above).toBeGreaterThanOrEqual(-0.3 - 1e-4)
+      expect(above).toBeLessThanOrEqual(0.6 + 1e-4)
+    }
   })
 })
 

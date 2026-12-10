@@ -341,6 +341,15 @@ export function Sidebar(props: SidebarProps) {
         />
         {settings.nameplate.enabled && (
           <>
+            <SelectField
+              label={strings.nameplate.placement}
+              value={settings.nameplate.placement}
+              onChange={(v) => update((d) => void (d.nameplate.placement = v))}
+              options={[
+                { value: 'start', label: strings.nameplate.placeStart },
+                { value: 'front', label: strings.nameplate.placeFront },
+              ]}
+            />
             {PLATE_VALUE_KEYS.map((key) => (
               <ToggleTextField
                 key={key}

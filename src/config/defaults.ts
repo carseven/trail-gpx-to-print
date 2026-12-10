@@ -59,6 +59,8 @@ export interface Settings {
   }
   nameplate: {
     enabled: boolean
+    // Where the plate goes: on the wall nearest the start of the Track, or always on the front.
+    placement: 'start' | 'front'
     // Slope of the plate surface from the bed. The plate meets the Base at the Base thickness.
     slopeDeg: number
     // Thickness of the plate at its front edge.
@@ -104,6 +106,9 @@ export interface Settings {
 }
 
 const TERRAIN_COLOR = '#9E9E9E'
+// Black letters read best on the grey plate. Saved settings from before this default keep their color unless it was the old grey.
+const NAMEPLATE_TEXT_COLOR = '#111111'
+export const OLD_NAMEPLATE_TEXT_COLOR = TERRAIN_COLOR
 
 export const DEFAULT_SETTINGS: Settings = {
   printer: {
@@ -141,6 +146,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   nameplate: {
     enabled: true,
+    placement: 'start',
     slopeDeg: 20,
     frontEdgeMm: 1,
     arcDeg: 60,
@@ -148,7 +154,7 @@ export const DEFAULT_SETTINGS: Settings = {
     titleSizeMm: 5,
     statSizeMm: 3,
     embedMm: 0.3,
-    color: TERRAIN_COLOR,
+    color: NAMEPLATE_TEXT_COLOR,
     show: { distance: true, time: true, gain: true, loss: true, maxElevation: true },
     texts: { distance: '', time: '', gain: '', loss: '', maxElevation: '' },
   },

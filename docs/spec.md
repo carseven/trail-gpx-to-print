@@ -4,7 +4,7 @@ Settled in a design interview on 2026-12-10. Terms follow [GLOSSARY.md](../GLOSS
 
 ## Goal
 
-A personal web tool. The user loads a GPX file and gets a 3D-printable Model: a standing hexagon or circle that looks like a miniature of the real map. It has Terrain, a raised Trail, real-world Elements (towns, roads, forest, water), Place names, and a trophy-style Nameplate on the front of the Base. The primary use is one color, painted later. Multi-color is supported. The idea follows TrailPrint3D. The code is written from scratch, and Premium, puzzle, and medal features are out of scope.
+A personal web tool. The user loads a GPX file and gets a 3D-printable Model: a standing hexagon or circle that looks like a miniature of the real map. It has Terrain, a raised Trail, real-world Elements (towns, roads, forest, water), Place names, and a trophy-style Nameplate on the Base. The primary use is one color, painted later. Multi-color is supported. The idea follows TrailPrint3D. The code is written from scratch, and Premium, puzzle, and medal features are out of scope.
 
 ## Principles
 
@@ -19,7 +19,7 @@ A personal web tool. The user loads a GPX file and gets a 3D-printable Model: a 
 2. **Fit the Map Area.** A GPX is required. Fit the area to the Track with padding. The user can rotate it and change the padding. Zoom and pan come later. Maps without a Track come later.
 3. **Build the Terrain** from elevation tiles. Treat missing ocean tiles as sea level. Set the Trail height from the Terrain, never from GPX elevation.
 4. **Add Elements** when enabled. Each has its own toggle, height, and color. See [Elements](#elements).
-5. **Assemble the Model.** The Base is one solid block with no seam. The Terrain rises above the Base thickness. The Nameplate is part of the front of the Base. The Trail is a raised ridge on the Terrain that follows the printed Terrain surface. In single-color mode the Trail and the Elements sink slightly into the Terrain so they fuse with it. Multi-color mode makes each Body fill volume the Terrain Body gives up, so Bodies never overlap.
+5. **Assemble the Model.** The Base is one solid block with no seam. The Terrain rises above the Base thickness. The Nameplate is part of one wall of the Base (see [Nameplate](#nameplate)). The Trail is a raised ridge on the Terrain that follows the printed Terrain surface. In single-color mode the Trail and the Elements sink slightly into the Terrain so they fuse with it. Multi-color mode makes each Body fill volume the Terrain Body gives up, so Bodies never overlap.
 6. **Preview** in 3D with shaded relief and the Trail in orange. The preview uses no external map imagery.
 7. **Export** by mode.
    - Single-color: one merged STL.
@@ -36,13 +36,15 @@ Show distance, Elevation gain, Elevation loss, maximum elevation, and time. Comp
 
 ## Nameplate
 
-A sloped plate on the front of the Base, like a trophy plate. It is as wide as the front face, corner to corner, with triangular sides and no seam. On a circle it follows the curve: a sloped band along the front arc, with curved text. The default arc matches one hexagon face (about 60°) and is editable.
+A sloped plate on one wall of the Base, like a trophy plate. It is as wide as that wall, corner to corner, with triangular sides and no seam. On a circle it follows the curve: a sloped band along the arc, with curved text. The default arc matches one hexagon face (about 60°) and is editable.
+
+- **Placement.** By default the plate goes on the wall nearest the start of the Track, so the print shows where the route begins. On a hexagon the plate snaps to the face closest to the start. On a circle it centres on the direction of the start. A setting puts the plate always on the front instead. A start at the very centre has no clear side, so the plate stays at the front.
 
 - **Slope and size.** The slope is 20° from the bed, and the front edge is 1 mm thick. The plate meets the Base at the Base thickness, so with the default 10 mm base it sticks out about 25 mm. The plate sinks 0.5 mm into the Base so the two fuse in a single-color print.
 - **Text.** Raised letters 0.6 mm high in the bundled bold font (Inter Bold, SIL Open Font License). Sizes are capital heights: the Title is 5 mm and each value row is 3 mm. Row 1 holds distance and time. Row 2 holds elevation gain, elevation loss, and max elevation. A value that is too wide shrinks to at least 2.2 mm.
 - **Contents.** The Title starts as the GPX name and is editable. Each value (distance, Elevation gain, Elevation loss, maximum elevation, time) has a checkbox and editable text. Unchecked values disappear and the rest re-centre.
 - **Long titles.** A Title that does not fit shrinks to 65% of its size (never below 3 mm), then wraps to two lines, then ends with "…" and a warning.
-- **Colors.** The Nameplate text is its own Body in multi-color mode. It uses the Base color by default.
+- **Colors.** The Nameplate text is its own Body in multi-color mode. Its default color is black (`#111111`), so it reads clearly on the grey plate. The plate itself uses the Base color.
 
 ## Elements
 

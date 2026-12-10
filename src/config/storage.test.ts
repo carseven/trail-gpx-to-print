@@ -36,6 +36,18 @@ describe('loadSettings', () => {
     expect(settings.nameplate!.enabled).toBe(true)
   })
 
+  it('moves the old grey letter color to black and keeps a color the user chose', () => {
+    const oldGrey = loadSettings(storage(JSON.stringify({ nameplate: { color: '#9e9e9e' } })))
+    expect(oldGrey.nameplate.color).toBe(DEFAULT_SETTINGS.nameplate.color)
+    expect(DEFAULT_SETTINGS.nameplate.color).toBe('#111111')
+    expect(loadSettings(storage(JSON.stringify({ nameplate: { color: '#FFFFFF' } }))).nameplate.color).toBe('#FFFFFF')
+  })
+
+  it('falls back to the default plate placement for an unknown value', () => {
+    expect(loadSettings(storage(JSON.stringify({ nameplate: { placement: 'left' } }))).nameplate.placement).toBe('start')
+    expect(loadSettings(storage(JSON.stringify({ nameplate: { placement: 'front' } }))).nameplate.placement).toBe('front')
+  })
+
   it('accepts a manual exaggeration factor but not an invalid one', () => {
     expect(loadSettings(storage(JSON.stringify({ terrain: { exaggeration: 2.5 } }))).terrain.exaggeration).toBe(2.5)
     expect(loadSettings(storage(JSON.stringify({ terrain: { exaggeration: -1 } }))).terrain.exaggeration).toBe('auto')

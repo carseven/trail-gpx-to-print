@@ -29,9 +29,17 @@ export interface PlateGeometry {
   length: number
   // Length of the sloped surface from the wall to the front edge.
   slopeLength: number
+  // Turn of the plate around the vertical axis, counter-clockwise from the front (the -y side), in radians.
+  rotation: number
 }
 
-export function plateGeometry(kind: ShapeKind, radius: number, baseThickness: number, s: Settings['nameplate']): PlateGeometry {
+export function plateGeometry(
+  kind: ShapeKind,
+  radius: number,
+  baseThickness: number,
+  s: Settings['nameplate'],
+  rotation = 0,
+): PlateGeometry {
   const slope = Math.min(MAX_SLOPE_DEG, Math.max(MIN_SLOPE_DEG, s.slopeDeg)) * DEG
   const frontEdge = Math.max(0.2, Math.min(s.frontEdgeMm, baseThickness - MIN_EDGE_GAP))
   const rise = baseThickness - frontEdge
@@ -45,20 +53,47 @@ export function plateGeometry(kind: ShapeKind, radius: number, baseThickness: nu
     embed: s.embedMm,
     length: rise / Math.tan(slope),
     slopeLength: rise / Math.sin(slope),
+    rotation,
   }
+}
+
+const FRONT_ANGLE = -Math.PI / 2
+const HEX_FACE_STEP = Math.PI / 3
+// A start this close to the centre has no clear side, so the plate stays at the front.
+const MIN_START_DISTANCE_MM = 1
+
+// The turn that puts the plate on the wall nearest the start. A hexagon plate snaps to the closest face,
+// and a circle plate centres on the start direction. `start` is in print millimetres, centred on the Shape.
+export function plateRotation(
+  kind: ShapeKind,
+  placement: Settings['nameplate']['placement'],
+  start: { x: number; y: number } | undefined,
+): number {
+  if (placement === 'front' || !start || Math.hypot(start.x, start.y) < MIN_START_DISTANCE_MM) return 0
+  const towardStart = Math.atan2(start.y, start.x)
+  if (kind === 'circle') return towardStart - FRONT_ANGLE
+  // Hexagon face centres sit at 30°, 90°, … so the front face is the one at -90°.
+  const faces = Math.round((towardStart - FRONT_ANGLE) / HEX_FACE_STEP)
+  return faces * HEX_FACE_STEP
 }
 
 function apothem(g: PlateGeometry): number {
   return g.radius * Math.cos(Math.PI / 6)
 }
 
+function turn(g: PlateGeometry, x: number, y: number, z: number): [number, number, number] {
+  const cos = Math.cos(g.rotation)
+  const sin = Math.sin(g.rotation)
+  return [x * cos - y * sin, x * sin + y * cos, z]
+}
+
 // A position on the plate. `d` is the distance out from the wall, `z` the height, and `s` runs along the plate:
-// across the front face on a hexagon, and around the front arc on a circle (an angle from straight ahead).
+// across the face on a hexagon, and around the arc on a circle (an angle from the plate centre).
 function plateAt(g: PlateGeometry, s: number, d: number, z: number): [number, number, number] {
-  if (g.kind === 'hexagon') return [s, -apothem(g) - d, z]
-  const theta = -Math.PI / 2 + s
+  if (g.kind === 'hexagon') return turn(g, s, -apothem(g) - d, z)
+  const theta = FRONT_ANGLE + s
   const r = g.radius + d
-  return [r * Math.cos(theta), r * Math.sin(theta), z]
+  return turn(g, r * Math.cos(theta), r * Math.sin(theta), z)
 }
 
 // The plate is a wedge: a pentagon profile swept along the front face (hexagon) or the front arc (circle).
@@ -105,10 +140,10 @@ export function plateSurface(g: PlateGeometry, baselineV: number) {
     const v = baselineV - y
     const d = v * cos
     const z = g.baseThickness - v * sin
-    if (g.kind === 'hexagon') return [x, -apothem(g) - d - height * sin, z + height * cos]
-    const theta = -Math.PI / 2 + x / rowRadius
+    if (g.kind === 'hexagon') return turn(g, x, -apothem(g) - d - height * sin, z + height * cos)
+    const theta = FRONT_ANGLE + x / rowRadius
     const r = g.radius + d + height * sin
-    return [r * Math.cos(theta), r * Math.sin(theta), z + height * cos]
+    return turn(g, r * Math.cos(theta), r * Math.sin(theta), z + height * cos)
   }
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { DEFAULT_SETTINGS, type Settings } from '../config/defaults'
+import { DEFAULT_SETTINGS, OLD_NAMEPLATE_TEXT_COLOR, type Settings } from '../config/defaults'
 
 const STORAGE_KEY = 'trail-gpx-to-print:settings:v1'
 
@@ -30,6 +30,11 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): 
     const exaggeration = isPlain(stored) && isPlain(stored.terrain) ? stored.terrain.exaggeration : undefined
     merged.terrain.exaggeration =
       typeof exaggeration === 'number' && exaggeration > 0 ? exaggeration : exaggeration === 'auto' ? 'auto' : fresh.terrain.exaggeration
+    if (merged.nameplate.placement !== 'start' && merged.nameplate.placement !== 'front') {
+      merged.nameplate.placement = fresh.nameplate.placement
+    }
+    // The letters used to default to the plate grey, which is hard to read. Move those saves to the new default.
+    if (merged.nameplate.color.toUpperCase() === OLD_NAMEPLATE_TEXT_COLOR) merged.nameplate.color = fresh.nameplate.color
     return merged
   } catch {
     return fresh

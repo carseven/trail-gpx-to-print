@@ -3,7 +3,7 @@ import { analyzeMesh } from './validate'
 import type { MapFrame } from './frame'
 import { buildMarkers } from './markers'
 import { buildTerrainMesh, buildTrailMesh, createSurfaceSampler, terrainLayout, topVertexCount } from './mesh'
-import { buildPlateMesh, buildPlateText, layoutPlate, plateGeometry, type PlateContent } from './nameplate'
+import { buildPlateMesh, buildPlateText, layoutPlate, plateGeometry, plateRotation, type PlateContent } from './nameplate'
 import { prepareTrailPath, trailStepMm } from './path'
 import type { TextFont } from './text'
 import type { Body, BodyId, TriMesh } from './types'
@@ -108,7 +108,8 @@ export function buildModel(
   const warnings: string[] = []
 
   if (nameplate.enabled) {
-    const geometry = plateGeometry(frame.kind, frame.circumRadiusMm, base.thicknessMm, nameplate)
+    const rotation = plateRotation(frame.kind, nameplate.placement, path[0])
+    const geometry = plateGeometry(frame.kind, frame.circumRadiusMm, base.thicknessMm, nameplate, rotation)
     meshes.push(['nameplate', buildPlateMesh(geometry)])
     if (plate) {
       const layout = layoutPlate(plate.font, plate.content, geometry, nameplate)

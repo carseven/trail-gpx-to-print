@@ -37,7 +37,7 @@ The solid block under the lowest Terrain point, with a flat bottom. Its thicknes
 _Avoid_: plinth, pedestal, shell
 
 **Nameplate**:
-The sloped plate on the front of the Base. It carries the Title and the chosen Statistics as raised text. It is straight on a hexagon and follows the curve on a circle.
+The sloped plate on one wall of the Base, by default the wall nearest the start of the Track. It carries the Title and the chosen Statistics as raised text. It is straight on a hexagon and follows the curve on a circle.
 _Avoid_: label, caption, plaque
 
 **Title**:

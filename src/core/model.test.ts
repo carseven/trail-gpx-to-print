@@ -114,13 +114,34 @@ describe('buildModel', () => {
 describe('buildModel with the Nameplate and the markers', () => {
   it.each(['hexagon', 'circle'] as const)('builds closed bodies for a %s, with a plate that sticks out of the front', (kind) => {
     const settings = settingsWith({ kind, sizeMm: 150 })
-    const model = buildModel(planFrame(loop, settings.shape), mountain, settings, plate)
+    const front = { ...settings, nameplate: { ...settings.nameplate, placement: 'front' as const } }
+    const model = buildModel(planFrame(loop, front.shape), mountain, front, plate)
     expect(model.bodies.map((b) => b.id)).toEqual(['terrain', 'trail', 'nameplate', 'text', 'start', 'finish'])
     expect(model.bodies.every((b) => b.watertight)).toBe(true)
     expect(model.info.warnings).toEqual([])
     const bare = buildModel(planFrame(loop, settings.shape), mountain, bareSettings({ kind, sizeMm: 150 }))
     const length = (settings.base.thicknessMm - settings.nameplate.frontEdgeMm) / Math.tan((settings.nameplate.slopeDeg * Math.PI) / 180)
     expect(model.info.sizeMm.y - bare.info.sizeMm.y).toBeCloseTo(length, 1)
+  })
+
+  it.each(['hexagon', 'circle'] as const)('puts the plate on the wall nearest the start for a %s', (kind) => {
+    const settings = settingsWith({ kind, sizeMm: 150 })
+    const frame = planFrame(loop, settings.shape)
+    const model = buildModel(frame, mountain, settings, plate)
+    const mesh = model.bodies.find((b) => b.id === 'nameplate')!.mesh
+    let x = 0
+    let y = 0
+    for (let i = 0; i < mesh.positions.length; i += 3) {
+      x += mesh.positions[i]!
+      y += mesh.positions[i + 1]!
+    }
+    const plateAngle = Math.atan2(y, x)
+    const start = frame.trailMm[0]!
+    const startAngle = Math.atan2(start.y, start.x)
+    const apart = Math.abs(Math.atan2(Math.sin(plateAngle - startAngle), Math.cos(plateAngle - startAngle)))
+    // A circle plate points straight at the start, and a hexagon plate is on the face within 30° of it.
+    expect(apart).toBeLessThanOrEqual(kind === 'circle' ? 0.02 : Math.PI / 6 + 0.02)
+    expect(model.bodies.every((b) => b.watertight)).toBe(true)
   })
 
   it('leaves out the plate text when no font is given, and the plate when it is off', () => {
