@@ -48,6 +48,21 @@ describe('loadSettings', () => {
     expect(loadSettings(storage(JSON.stringify({ nameplate: { placement: 'front' } }))).nameplate.placement).toBe('front')
   })
 
+  it('gives saves from before the town settings the new map feature defaults, and keeps newer ones', () => {
+    const old = { elements: { water: { enabled: false, depthMm: 0.6, color: '#2F80ED' }, forest: { enabled: false } } }
+    expect(loadSettings(storage(JSON.stringify(old))).elements).toEqual(DEFAULT_SETTINGS.elements)
+    const edited = { elements: { towns: { enabled: false, heightMm: 1, color: '#000000' }, roads: { detail: 'all' } } }
+    const settings = loadSettings(storage(JSON.stringify(edited)))
+    expect(settings.elements.towns.enabled).toBe(false)
+    expect(settings.elements.roads.detail).toBe('all')
+    expect(loadSettings(storage(JSON.stringify({ elements: { towns: {}, roads: { detail: 'few' } } }))).elements.roads.detail).toBe('main')
+  })
+
+  it('keeps the Title size of a save from before the text size was one setting', () => {
+    expect(loadSettings(storage(JSON.stringify({ nameplate: { titleSizeMm: 7, statSizeMm: 4 } }))).nameplate.textSizeMm).toBe(7)
+    expect(loadSettings(storage(JSON.stringify({ nameplate: { titleSizeMm: 7, textSizeMm: 6 } }))).nameplate.textSizeMm).toBe(6)
+  })
+
   it('accepts a manual exaggeration factor but not an invalid one', () => {
     expect(loadSettings(storage(JSON.stringify({ terrain: { exaggeration: 2.5 } }))).terrain.exaggeration).toBe(2.5)
     expect(loadSettings(storage(JSON.stringify({ terrain: { exaggeration: -1 } }))).terrain.exaggeration).toBe('auto')

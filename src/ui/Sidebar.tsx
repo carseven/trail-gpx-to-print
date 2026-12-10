@@ -1,7 +1,8 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import type { Settings } from '../config/defaults'
 import type { TrackStats } from '../core/stats'
 import { strings } from '../i18n/en'
+import type { ElementsInfo } from '../worker/protocol'
 import {
   Advanced,
   CheckboxField,
@@ -29,10 +30,39 @@ interface SidebarProps {
   warnings: string[]
   plateWarnings: string[]
   markersJoined: boolean
+  elementsInfo: ElementsInfo | null
   canExport: boolean
   onFile: (file: File) => void
   onSample: () => void
   onExport: () => void
+}
+
+interface ElementControlsProps {
+  label: string
+  enabled: boolean
+  onEnabled: (enabled: boolean) => void
+  amountLabel: string
+  amount: number
+  onAmount: (amount: number) => void
+  color: string
+  onColor: (color: string) => void
+  children?: ReactNode
+}
+
+// One kind of map feature: a switch, how far it rises or sinks, its preview color, and extra settings.
+function ElementControls(props: ElementControlsProps) {
+  return (
+    <div className="element">
+      <CheckboxField label={props.label} checked={props.enabled} onChange={props.onEnabled} />
+      {props.enabled && (
+        <div className="element-body">
+          <NumberField label={props.amountLabel} unit="mm" min={0.1} max={5} step={0.1} value={props.amount} onChange={props.onAmount} />
+          <ColorField label={strings.elements.color} value={props.color} onChange={props.onColor} />
+          {props.children}
+        </div>
+      )}
+    </div>
+  )
 }
 
 function StatRow({ label, value }: { label: string; value: string }) {
@@ -333,6 +363,139 @@ export function Sidebar(props: SidebarProps) {
         </Advanced>
       </Section>
 
+      <Section title={strings.elements.title}>
+        <ElementControls
+          label={strings.elements.towns}
+          enabled={settings.elements.towns.enabled}
+          onEnabled={(v) => update((d) => void (d.elements.towns.enabled = v))}
+          amountLabel={strings.elements.height}
+          amount={settings.elements.towns.heightMm}
+          onAmount={(v) => update((d) => void (d.elements.towns.heightMm = v))}
+          color={settings.elements.towns.color}
+          onColor={(v) => update((d) => void (d.elements.towns.color = v))}
+        />
+        <ElementControls
+          label={strings.elements.roads}
+          enabled={settings.elements.roads.enabled}
+          onEnabled={(v) => update((d) => void (d.elements.roads.enabled = v))}
+          amountLabel={strings.elements.height}
+          amount={settings.elements.roads.heightMm}
+          onAmount={(v) => update((d) => void (d.elements.roads.heightMm = v))}
+          color={settings.elements.roads.color}
+          onColor={(v) => update((d) => void (d.elements.roads.color = v))}
+        >
+          <SelectField
+            label={strings.elements.roadDetail}
+            value={settings.elements.roads.detail}
+            onChange={(v) => update((d) => void (d.elements.roads.detail = v))}
+            options={[
+              { value: 'main', label: strings.elements.roadMain },
+              { value: 'all', label: strings.elements.roadAll },
+            ]}
+          />
+          <NumberField
+            label={strings.elements.roadWidth}
+            unit="mm"
+            min={0.5}
+            max={6}
+            step={0.1}
+            value={settings.elements.roads.widthMm}
+            onChange={(v) => update((d) => void (d.elements.roads.widthMm = v))}
+          />
+        </ElementControls>
+        <ElementControls
+          label={strings.elements.water}
+          enabled={settings.elements.water.enabled}
+          onEnabled={(v) => update((d) => void (d.elements.water.enabled = v))}
+          amountLabel={strings.elements.depth}
+          amount={settings.elements.water.depthMm}
+          onAmount={(v) => update((d) => void (d.elements.water.depthMm = v))}
+          color={settings.elements.water.color}
+          onColor={(v) => update((d) => void (d.elements.water.color = v))}
+        >
+          <NumberField
+            label={strings.elements.riverWidth}
+            unit="mm"
+            min={0.5}
+            max={6}
+            step={0.1}
+            value={settings.elements.water.riverWidthMm}
+            onChange={(v) => update((d) => void (d.elements.water.riverWidthMm = v))}
+          />
+        </ElementControls>
+        <ElementControls
+          label={strings.elements.forest}
+          enabled={settings.elements.forest.enabled}
+          onEnabled={(v) => update((d) => void (d.elements.forest.enabled = v))}
+          amountLabel={strings.elements.height}
+          amount={settings.elements.forest.heightMm}
+          onAmount={(v) => update((d) => void (d.elements.forest.heightMm = v))}
+          color={settings.elements.forest.color}
+          onColor={(v) => update((d) => void (d.elements.forest.color = v))}
+        />
+        <ElementControls
+          label={strings.elements.paths}
+          enabled={settings.elements.paths.enabled}
+          onEnabled={(v) => update((d) => void (d.elements.paths.enabled = v))}
+          amountLabel={strings.elements.height}
+          amount={settings.elements.paths.heightMm}
+          onAmount={(v) => update((d) => void (d.elements.paths.heightMm = v))}
+          color={settings.elements.paths.color}
+          onColor={(v) => update((d) => void (d.elements.paths.color = v))}
+        >
+          <NumberField
+            label={strings.elements.pathWidth}
+            unit="mm"
+            min={0.5}
+            max={4}
+            step={0.1}
+            value={settings.elements.paths.widthMm}
+            onChange={(v) => update((d) => void (d.elements.paths.widthMm = v))}
+          />
+          <NumberField
+            label={strings.elements.pathCount}
+            min={1}
+            max={1000}
+            step={1}
+            value={settings.elements.paths.maxCount}
+            onChange={(v) => update((d) => void (d.elements.paths.maxCount = Math.round(v)))}
+          />
+        </ElementControls>
+        {props.elementsInfo && (
+          <>
+            <p className="hint">{strings.elements.data(props.elementsInfo.zoom, props.elementsInfo.tiles)}</p>
+            {settings.elements.paths.enabled && props.elementsInfo.pathsTotal > props.elementsInfo.pathsShown && (
+              <p className="hint">{strings.elements.pathsShown(props.elementsInfo.pathsShown, props.elementsInfo.pathsTotal)}</p>
+            )}
+            {props.elementsInfo.failedTiles > 0 && (
+              <p className="warning">
+                {props.elementsInfo.failedTiles >= props.elementsInfo.tiles
+                  ? strings.elements.allFailed
+                  : strings.elements.someFailed(props.elementsInfo.failedTiles, props.elementsInfo.tiles)}
+              </p>
+            )}
+          </>
+        )}
+        <Advanced>
+          <NumberField
+            label={strings.elements.maxZoom}
+            min={1}
+            max={14}
+            step={1}
+            value={settings.elements.maxZoom}
+            onChange={(v) => update((d) => void (d.elements.maxZoom = Math.round(v)))}
+          />
+          <NumberField
+            label={strings.elements.maxTiles}
+            min={1}
+            max={200}
+            step={1}
+            value={settings.elements.maxTiles}
+            onChange={(v) => update((d) => void (d.elements.maxTiles = Math.round(v)))}
+          />
+        </Advanced>
+      </Section>
+
       <Section title={strings.nameplate.title}>
         <CheckboxField
           label={strings.nameplate.enabled}
@@ -349,6 +512,15 @@ export function Sidebar(props: SidebarProps) {
                 { value: 'start', label: strings.nameplate.placeStart },
                 { value: 'front', label: strings.nameplate.placeFront },
               ]}
+            />
+            <SliderField
+              label={strings.nameplate.textSize}
+              unit=" mm"
+              min={2}
+              max={12}
+              step={0.5}
+              value={settings.nameplate.textSizeMm}
+              onChange={(v) => update((d) => void (d.nameplate.textSizeMm = v))}
             />
             {PLATE_VALUE_KEYS.map((key) => (
               <ToggleTextField
@@ -405,24 +577,6 @@ export function Sidebar(props: SidebarProps) {
                 step={0.1}
                 value={settings.nameplate.textHeightMm}
                 onChange={(v) => update((d) => void (d.nameplate.textHeightMm = v))}
-              />
-              <NumberField
-                label={strings.nameplate.titleSize}
-                unit="mm"
-                min={2}
-                max={12}
-                step={0.5}
-                value={settings.nameplate.titleSizeMm}
-                onChange={(v) => update((d) => void (d.nameplate.titleSizeMm = v))}
-              />
-              <NumberField
-                label={strings.nameplate.statSize}
-                unit="mm"
-                min={2}
-                max={8}
-                step={0.5}
-                value={settings.nameplate.statSizeMm}
-                onChange={(v) => update((d) => void (d.nameplate.statSizeMm = v))}
               />
               <NumberField
                 label={strings.nameplate.embed}
@@ -598,6 +752,11 @@ export function Sidebar(props: SidebarProps) {
           {strings.attribution.terrain}{' '}
           <a href="https://mapterhorn.com/attribution" target="_blank" rel="noreferrer">
             {strings.attribution.mapterhorn}
+          </a>
+          {' · '}
+          {strings.attribution.map}{' '}
+          <a href="https://openfreemap.org" target="_blank" rel="noreferrer">
+            {strings.attribution.openFreeMap}
           </a>
           {' · '}
           <a href="https://github.com/carseven/trail-gpx-to-print" target="_blank" rel="noreferrer">

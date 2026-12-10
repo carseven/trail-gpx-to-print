@@ -57,7 +57,7 @@ The marker at the ends of the Trail. A route whose two ends meet gets one combin
 _Avoid_: pin, flag, waypoint
 
 **Element**:
-An optional real-world map feature with its own Body: Water, Forest, Towns, Roads, or Paths. Features too small to print are widened to a printable minimum.
+An optional real-world map feature drawn into the Terrain surface as a small height change: Water, Forest, Towns, Roads, or Paths. Features too small to print are widened to a printable minimum or left out.
 _Avoid_: layer, feature, marker
 
 **Place name**:

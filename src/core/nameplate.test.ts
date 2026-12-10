@@ -8,7 +8,10 @@ const DEG = Math.PI / 180
 
 const font = loadTestFont()
 const s = DEFAULT_SETTINGS.nameplate
-const rows = ['36.33 km   ·   7 h 40 min', '↑ 1460 m   ↓ 1461 m   max 766 m']
+const rows = [
+  { items: ['36.33 km', '7 h 40 min'], separator: '   ·   ' },
+  { items: ['↑ 1460 m', '↓ 1461 m', 'max 766 m'], separator: '   ' },
+]
 const content = { title: 'Valldigna extreme', rows }
 
 const hexagon = plateGeometry('hexagon', 75, 10, s)
@@ -183,7 +186,54 @@ describe('layoutPlate', () => {
     for (const l of lines) expect(l.widthMm).toBeLessThanOrEqual(75 - 6)
   })
 
-  it('shrinks a long Title, then wraps it, then shortens it', () => {
+  it('scales the Title and the value rows together from one text size', () => {
+    const small = layoutPlate(font, content, hexagon, { ...s, textSizeMm: 3 })
+    expect(small.warnings).toEqual([])
+    expect(small.lines[0]!.capMm).toBeCloseTo(3, 6)
+    expect(small.lines.slice(1).map((l) => l.capMm)).toEqual([expect.closeTo(1.8, 6), expect.closeTo(1.8, 6)])
+    const medium = layoutPlate(font, content, hexagon, { ...s, textSizeMm: 4 })
+    expect(medium.lines[0]!.capMm).toBeCloseTo(4, 6)
+    expect(medium.lines[1]!.capMm).toBeCloseTo(2.4, 6)
+  })
+
+  it('breaks a value row that is too wide, and keeps every line the same size', () => {
+    const narrow = plateGeometry('hexagon', 55, 10, s)
+    const { lines, warnings } = layoutPlate(font, content, narrow, s)
+    expect(warnings).toEqual([])
+    // The time row fits on one line, and the elevation row breaks into two.
+    const values = lines.slice(1)
+    expect(values).toHaveLength(3)
+    const text = values.map((l) => l.text).join(' ')
+    for (const part of ['36.33 km', '7 h 40 min', '1460 m', '1461 m', 'max 766 m']) expect(text).toContain(part)
+    expect(text).not.toContain('…')
+    expect(new Set(values.map((l) => l.capMm)).size).toBe(1)
+    for (const l of lines) expect(l.widthMm).toBeLessThanOrEqual(55 - 6)
+  })
+
+  it('shrinks all the text together on a small plate, and never beyond the text size', () => {
+    const small = plateGeometry('hexagon', 45, 10, s)
+    const { lines, warnings } = layoutPlate(font, content, small, s)
+    expect(warnings).toEqual([])
+    const values = lines.slice(1)
+    expect(new Set(values.map((l) => l.capMm)).size).toBe(1)
+    expect(values[0]!.capMm).toBeLessThan(3)
+    expect(values[0]!.capMm).toBeGreaterThanOrEqual(2.2 - 1e-9)
+    expect(lines[0]!.capMm).toBeLessThan(5)
+    expect(lines.at(-1)!.baselineV).toBeLessThan(small.slopeLength)
+    for (const l of lines) expect(l.widthMm).toBeLessThanOrEqual(45 - 6)
+    // The text size is the largest size: a plate with room keeps it.
+    expect(layoutPlate(font, content, hexagon, s).lines[0]!.capMm).toBe(5)
+  })
+
+  it('shortens a single value that is wider than the plate, even at the smallest size', () => {
+    const narrow = plateGeometry('hexagon', 45, 10, s)
+    const wide = { title: 'x', rows: [{ items: ['a'.repeat(40)], separator: '' }] }
+    const { lines, warnings } = layoutPlate(font, wide, narrow, s)
+    expect(lines.at(-1)!.text.endsWith('…')).toBe(true)
+    expect(warnings.join(' ')).toContain('too long')
+  })
+
+  it('shrinks, then wraps, then shortens a long Title', () => {
     const shrunk = layoutPlate(font, { title: 'Tavernes de la Valldigna loop', rows }, hexagon, s)
     expect(shrunk.lines[0]!.capMm).toBeCloseTo(3.25, 6)
     expect(shrunk.lines[0]!.text).toBe('Tavernes de la Valldigna loop')
@@ -200,7 +250,7 @@ describe('layoutPlate', () => {
   })
 
   it('leaves out empty rows and centres what remains', () => {
-    const none = layoutPlate(font, { title: 'Only a title', rows: ['', ''] }, hexagon, s)
+    const none = layoutPlate(font, { title: 'Only a title', rows: [{ items: [], separator: '' }, { items: ['', ' '], separator: '' }] }, hexagon, s)
     expect(none.lines).toHaveLength(1)
     const top = none.lines[0]!.baselineV - 5
     expect(top).toBeCloseTo((hexagon.slopeLength - 5) / 2, 5)

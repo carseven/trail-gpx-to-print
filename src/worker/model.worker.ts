@@ -1,13 +1,16 @@
 import { parse } from 'opentype.js'
 import fontUrl from '../assets/fonts/Inter-Bold.woff?url'
 import { loadElevationGrid, planTileRange, tileCount } from '../core/dem'
+import { anyElementEnabled, buildElementField, type ElementField } from '../core/elements'
 import { planFrame } from '../core/frame'
 import { buildModel } from '../core/model'
 import { createTextFont, type TextFont } from '../core/text'
 import { createTileFetcher } from '../core/tiles'
-import type { GenerateRequest, WorkerResponse } from './protocol'
+import { createVectorTileFetcher, loadVectorTiles, planVectorRange } from '../core/vector'
+import type { ElementsInfo, GenerateRequest, WorkerResponse } from './protocol'
 
 const fetchTile = createTileFetcher()
+const fetchMapTile = createVectorTileFetcher()
 let latestId = 0
 
 let fontPromise: Promise<TextFont> | null = null
@@ -39,20 +42,59 @@ async function generate({ id, points, settings, plate }: GenerateRequest) {
     maxZoom: settings.terrain.maxZoom,
     maxTiles: settings.terrain.maxTiles,
   })
-  const total = tileCount(range)
-  post({ type: 'progress', id, done: 0, total })
-  const [grid, font] = await Promise.all([
+  const vectorRange = anyElementEnabled(settings.elements)
+    ? planVectorRange(frame.bounds, { maxZoom: settings.elements.maxZoom, maxTiles: settings.elements.maxTiles })
+    : null
+  const elevationTotal = tileCount(range)
+  const mapTotal = vectorRange ? tileCount(vectorRange) : 0
+  let elevationDone = 0
+  let mapDone = 0
+  const report = () => {
+    if (id === latestId) post({ type: 'progress', id, done: elevationDone + mapDone, total: elevationTotal + mapTotal })
+  }
+  report()
+  const [grid, font, map] = await Promise.all([
     loadElevationGrid(range, fetchTile, (done) => {
-      if (id === latestId) post({ type: 'progress', id, done, total })
+      elevationDone = done
+      report()
     }),
     settings.nameplate.enabled ? loadFont().catch(() => null) : Promise.resolve(null),
+    vectorRange
+      ? loadVectorTiles(vectorRange, fetchMapTile, (done) => {
+          mapDone = done
+          report()
+        })
+      : Promise.resolve(null),
   ])
   // A newer request replaced this one while tiles were loading.
   if (id !== latestId) return
-  const model = buildModel(frame, (lon, lat) => grid.sample(lon, lat), settings, font ? { font, content: plate } : undefined)
+
+  let field: ElementField | undefined
+  let elements: ElementsInfo | null = null
+  if (vectorRange && map) {
+    const failedAll = map.failed >= mapTotal
+    const spacing = settings.mesh.resolutionMm
+    const built = failedAll
+      ? null
+      : buildElementField(map.features, frame, settings.elements, Math.max(0.1, spacing / 2), 3 * spacing)
+    field = built?.field
+    elements = {
+      zoom: vectorRange.z,
+      tiles: mapTotal,
+      failedTiles: map.failed,
+      pathsTotal: built?.report.pathsTotal ?? 0,
+      pathsShown: built?.report.pathsShown ?? 0,
+    }
+  }
+
+  const model = buildModel(frame, (lon, lat) => grid.sample(lon, lat), settings, font ? { font, content: plate } : undefined, field)
   if (settings.nameplate.enabled && !font) model.info.warnings.push('The font for the nameplate text could not be loaded.')
-  const transfer = model.bodies.flatMap((b) => [b.mesh.positions.buffer, b.mesh.indices.buffer])
-  post({ type: 'done', id, model, zoom: range.z, tiles: total }, transfer)
+  const transfer = model.bodies.flatMap((b) => [
+    b.mesh.positions.buffer,
+    b.mesh.indices.buffer,
+    ...(b.vertexClass ? [b.vertexClass.buffer] : []),
+  ])
+  post({ type: 'done', id, model, zoom: range.z, tiles: elevationTotal, elements }, transfer)
 }
 
 self.onmessage = (event: MessageEvent<GenerateRequest>) => {

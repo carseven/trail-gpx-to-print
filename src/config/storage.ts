@@ -20,6 +20,8 @@ function merge<T>(defaults: T, stored: unknown): T {
   return result as T
 }
 
+const isRoadDetail = (value: unknown) => value === 'main' || value === 'all'
+
 export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): Settings {
   const fresh = structuredClone(DEFAULT_SETTINGS)
   try {
@@ -27,9 +29,18 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): 
     if (!raw) return fresh
     const stored: unknown = JSON.parse(raw)
     const merged = merge(fresh, stored)
+    // The first map feature settings had no towns. They were never shown, so saves with them get the new defaults.
+    if (!isPlain(stored) || !isPlain(stored.elements) || !isPlain(stored.elements.towns)) {
+      merged.elements = structuredClone(fresh.elements)
+    }
+    if (!isRoadDetail(merged.elements.roads.detail)) merged.elements.roads.detail = fresh.elements.roads.detail
     const exaggeration = isPlain(stored) && isPlain(stored.terrain) ? stored.terrain.exaggeration : undefined
     merged.terrain.exaggeration =
       typeof exaggeration === 'number' && exaggeration > 0 ? exaggeration : exaggeration === 'auto' ? 'auto' : fresh.terrain.exaggeration
+    // The size setting used to be two, one for the Title and one for the values. Keep the Title size from old saves.
+    const oldTitleSize = isPlain(stored) && isPlain(stored.nameplate) ? stored.nameplate.titleSizeMm : undefined
+    const hasTextSize = isPlain(stored) && isPlain(stored.nameplate) && typeof stored.nameplate.textSizeMm === 'number'
+    if (!hasTextSize && typeof oldTitleSize === 'number' && oldTitleSize > 0) merged.nameplate.textSizeMm = oldTitleSize
     if (merged.nameplate.placement !== 'start' && merged.nameplate.placement !== 'front') {
       merged.nameplate.placement = fresh.nameplate.placement
     }

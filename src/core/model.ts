@@ -1,5 +1,6 @@
 import type { Settings } from '../config/defaults'
 import { analyzeMesh } from './validate'
+import { CLASS, elementOffsets, type ElementField } from './elements'
 import type { MapFrame } from './frame'
 import { buildMarkers } from './markers'
 import { buildTerrainMesh, buildTrailMesh, createSurfaceSampler, terrainLayout, topVertexCount } from './mesh'
@@ -54,6 +55,7 @@ export function buildModel(
   elevationAt: (lon: number, lat: number) => number,
   settings: Settings,
   plate?: PlateInput,
+  field?: ElementField,
 ): Model {
   const layout = terrainLayout(frame.kind, frame.circumRadiusMm, settings.mesh.resolutionMm)
   const count = topVertexCount(layout)
@@ -82,8 +84,27 @@ export function buildModel(
   const topZ = new Float32Array(count)
   for (let v = 0; v < count; v++) topZ[v] = base.thicknessMm + (elevations[v]! - minE) * zScale
 
+  // Elements raise or lower the surface. The outer ring stays plain, so the walls of the print are straight.
+  // The Trail rides on a copy without the water recess, so it crosses a river as a bridge.
+  let vertexClass: Uint8Array | undefined
+  let trailTopZ = topZ
+  if (field) {
+    const offsets = elementOffsets(settings.elements)
+    const rim = 1 + (layout.rings - 1) * layout.sectors
+    vertexClass = new Uint8Array(count)
+    trailTopZ = topZ.slice()
+    for (let v = 0; v < rim; v++) {
+      const cls = field.classAt(layout.xy[v * 2]!, layout.xy[v * 2 + 1]!)
+      const offset = offsets[cls]!
+      vertexClass[v] = cls
+      topZ[v] = topZ[v]! + offset
+      if (cls !== CLASS.water) trailTopZ[v] = trailTopZ[v]! + offset
+    }
+  }
+
   const terrainMesh = buildTerrainMesh(layout, topZ)
-  const surfaceZ = createSurfaceSampler(layout, topZ)
+  const surfaceZ = createSurfaceSampler(layout, trailTopZ)
+  const floorZ = trailTopZ === topZ ? surfaceZ : createSurfaceSampler(layout, topZ)
 
   const step = trailStepMm(trail.widthMm)
   const path = prepareTrailPath(frame.trailMm, {
@@ -99,6 +120,7 @@ export function buildModel(
     embedMm: trail.embedMm,
     heightSmoothing: trail.smoothingMm / step,
     surfaceZ,
+    floorZ,
   })
 
   const meshes: [BodyId, TriMesh][] = [
@@ -129,6 +151,12 @@ export function buildModel(
   }
 
   const bodies: Body[] = meshes.map(([id, mesh]) => ({ id, mesh, watertight: analyzeMesh(mesh).watertight }))
+  if (vertexClass) {
+    // The mesh has more vertices than the top surface: the bottom ring and the bottom centre follow it, and stay plain.
+    const all = new Uint8Array(terrainMesh.positions.length / 3)
+    all.set(vertexClass)
+    bodies[0]!.vertexClass = all
+  }
   const { min, max } = boundsOf(meshes.map(([, mesh]) => mesh))
   return {
     bodies,

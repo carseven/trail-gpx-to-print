@@ -14,6 +14,8 @@ export interface MapFrame {
   // Geographic box that covers the whole Shape.
   bounds: Bounds
   lonLatAt(xMm: number, yMm: number): LonLat
+  // The inverse of lonLatAt.
+  mmAt(lon: number, lat: number): Point2
 }
 
 const BOUNDS_MARGIN = 0.03
@@ -61,6 +63,10 @@ export function planFrame(points: TrackPoint[], shape: Settings['shape']): MapFr
     const ry = yMm / scale + cy
     return projection.unproject(rx * cos + ry * sin, -rx * sin + ry * cos)
   }
+  const mmAt = (lon: number, lat: number): Point2 => {
+    const p = projection.project({ lon, lat })
+    return { x: (p.x * cos - p.y * sin - cx) * scale, y: (p.x * sin + p.y * cos - cy) * scale }
+  }
 
   const corners = [
     lonLatAt(-circumRadiusMm, -circumRadiusMm),
@@ -82,5 +88,6 @@ export function planFrame(points: TrackPoint[], shape: Settings['shape']): MapFr
     trailMm: rotated.map((p) => ({ x: (p.x - cx) * scale, y: (p.y - cy) * scale })),
     bounds: { west: west - padLon, east: east + padLon, south: south - padLat, north: north + padLat },
     lonLatAt,
+    mmAt,
   }
 }

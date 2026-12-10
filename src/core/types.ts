@@ -25,4 +25,6 @@ export interface Body {
   id: BodyId
   mesh: TriMesh
   watertight: boolean
+  // Element class of every mesh vertex, for the colors of the preview. Only the Terrain has it.
+  vertexClass?: Uint8Array
 }

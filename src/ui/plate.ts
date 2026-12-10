@@ -1,5 +1,5 @@
 import type { Settings } from '../config/defaults'
-import type { PlateContent } from '../core/nameplate'
+import type { PlateContent, PlateRow } from '../core/nameplate'
 import type { TrackStats } from '../core/stats'
 import { formatDistance, formatDuration, formatElevation } from './format'
 
@@ -30,10 +30,9 @@ export function plateContent(title: string, stats: TrackStats | null, settings: 
   const automatic = automaticPlateValues(stats, settings)
   const { show, texts } = settings.nameplate
   const text = (key: PlateValueKey) => (show[key] ? (texts[key].trim() || automatic[key]).trim() : '')
-  const row = (keys: PlateValueKey[], joiner: string) =>
-    keys
-      .map(text)
-      .filter((t) => t !== '')
-      .join(joiner)
+  const row = (keys: PlateValueKey[], separator: string): PlateRow => ({
+    items: keys.map(text).filter((t) => t !== ''),
+    separator,
+  })
   return { title, rows: [row(FIRST_ROW, FIRST_ROW_JOINER), row(SECOND_ROW, SECOND_ROW_JOINER)] }
 }

@@ -1,4 +1,4 @@
-import type { Settings, ShapeKind } from '../config/defaults'
+import { STAT_TEXT_SHARE, type Settings, type ShapeKind } from '../config/defaults'
 import { orientOutward } from './markers'
 import { extrudePolygons } from './solid'
 import { ellipsize, textPolygons, textWidthMm, type TextFont } from './text'
@@ -147,10 +147,15 @@ export function plateSurface(g: PlateGeometry, baselineV: number) {
   }
 }
 
+export interface PlateRow {
+  // Values that sit side by side, already written out with their units. A row that is too wide breaks between them.
+  items: string[]
+  separator: string
+}
+
 export interface PlateContent {
   title: string
-  // Value rows, already written out with their units.
-  rows: string[]
+  rows: PlateRow[]
 }
 
 export interface PlacedLine {
@@ -178,6 +183,23 @@ function wrapTwoLines(tf: TextFont, title: string, capMm: number, maxMm: number)
   return best
 }
 
+// A row that is too wide for the plate breaks between its values, so no value is cut.
+function breakRow(tf: TextFont, row: PlateRow, capMm: number, maxMm: number): string[] {
+  const lines: string[] = []
+  let current = ''
+  for (const item of row.items.map((i) => i.trim()).filter(Boolean)) {
+    const joined = current === '' ? item : current + row.separator + item
+    if (current !== '' && textWidthMm(tf, joined, capMm) > maxMm) {
+      lines.push(current)
+      current = item
+    } else {
+      current = joined
+    }
+  }
+  if (current !== '') lines.push(current)
+  return lines
+}
+
 function stackLines(
   rows: { text: string; capMm: number; gapBefore: number }[],
   g: PlateGeometry,
@@ -194,26 +216,33 @@ function stackLines(
   return { lines, height: top + total + TOP_MARGIN_MM }
 }
 
-// Fits the Title and the value rows on the plate. The Title shrinks first, then wraps onto two lines, then ends with an ellipsis.
-export function layoutPlate(tf: TextFont, content: PlateContent, g: PlateGeometry, s: Settings['nameplate']): PlateLayout {
+// A step of the text shrinking to fit: each try is this share of the one before.
+const FIT_STEP = 0.95
+
+// Places the text at one text size. The Title shrinks first, then wraps onto two lines, then ends with an ellipsis.
+// A value row that is too wide breaks into more lines. Any warning means the text does not fit at this size.
+function layoutAtSize(tf: TextFont, content: PlateContent, g: PlateGeometry, size: number): PlateLayout {
   const available = (g.kind === 'hexagon' ? g.radius : g.radius * g.arc) - 2 * SIDE_MARGIN_MM
   const warnings: string[] = []
   const title = content.title.trim()
 
-  const statRows = content.rows
-    .filter((r) => r.trim() !== '')
+  const items = content.rows.flatMap((row) => row.items.map((item) => item.trim()).filter(Boolean))
+  // All value lines share one size, so the plate reads evenly. Only a single value wider than the plate makes them shrink.
+  let statCap = size * STAT_TEXT_SHARE
+  while (items.some((text) => textWidthMm(tf, text, statCap) > available) && statCap > MIN_STAT_MM) statCap *= 0.92
+  const placedRows = content.rows
+    .flatMap((row) => breakRow(tf, row, statCap, available))
     .map((text) => {
-      let capMm = s.statSizeMm
-      while (textWidthMm(tf, text, capMm) > available && capMm > MIN_STAT_MM) capMm *= 0.92
-      const fitted = textWidthMm(tf, text, capMm) <= available ? text : ellipsize(tf, text, capMm, available)
-      if (fitted !== text) warnings.push('A value row is too long for the plate and was shortened.')
-      return { text: fitted, capMm, gapBefore: 0.6 * capMm }
+      const fitted = textWidthMm(tf, text, statCap) <= available ? text : ellipsize(tf, text, statCap, available)
+      if (fitted !== text) warnings.push('A value is too long for the plate and was shortened. Lower the text size or untick a value.')
+      return { text: fitted, capMm: statCap, gapBefore: 0.6 * statCap }
     })
 
-  const small = Math.min(s.titleSizeMm, Math.max(MIN_TITLE_MM, s.titleSizeMm * SMALL_TITLE_SHARE))
+  const titleCap = size
+  const small = Math.min(titleCap, Math.max(MIN_TITLE_MM, titleCap * SMALL_TITLE_SHARE))
   const candidates: { cap: number; lines: string[]; truncated: boolean }[] = []
   if (title !== '') {
-    if (textWidthMm(tf, title, s.titleSizeMm) <= available) candidates.push({ cap: s.titleSizeMm, lines: [title], truncated: false })
+    if (textWidthMm(tf, title, titleCap) <= available) candidates.push({ cap: titleCap, lines: [title], truncated: false })
     if (textWidthMm(tf, title, small) <= available) candidates.push({ cap: small, lines: [title], truncated: false })
     const wrapped = wrapTwoLines(tf, title, small, available)
     if (wrapped) candidates.push({ cap: small, lines: wrapped, truncated: false })
@@ -226,7 +255,7 @@ export function layoutPlate(tf: TextFont, content: PlateContent, g: PlateGeometr
     stackLines(
       [
         ...c.lines.map((text, i) => ({ text, capMm: c.cap, gapBefore: 0.5 * c.cap * (i > 0 ? 1 : 0) })),
-        ...statRows.map((r, i) => ({ ...r, gapBefore: i === 0 && c.lines.length > 0 ? 0.45 * c.cap : r.gapBefore })),
+        ...placedRows.map((r, i) => ({ ...r, gapBefore: i === 0 && c.lines.length > 0 ? 0.45 * c.cap : r.gapBefore })),
       ],
       g,
       tf,
@@ -240,6 +269,19 @@ export function layoutPlate(tf: TextFont, content: PlateContent, g: PlateGeometr
     warnings.push('The text is taller than the plate. Use a shorter title, fewer values, or a longer slope.')
   }
   return { lines: result.lines, warnings: [...new Set(warnings)] }
+}
+
+// The text size setting is the largest size. When the text does not fit the plate, all of it shrinks together
+// until it fits, down to the smallest size at which the value rows still print well.
+export function layoutPlate(tf: TextFont, content: PlateContent, g: PlateGeometry, s: Settings['nameplate']): PlateLayout {
+  const floor = Math.min(s.textSizeMm, MIN_STAT_MM / STAT_TEXT_SHARE)
+  let size = s.textSizeMm
+  let layout = layoutAtSize(tf, content, g, size)
+  while (layout.warnings.length > 0 && size > floor) {
+    size = Math.max(floor, size * FIT_STEP)
+    layout = layoutAtSize(tf, content, g, size)
+  }
+  return layout
 }
 
 // Raised letters for every placed line, as one closed body.

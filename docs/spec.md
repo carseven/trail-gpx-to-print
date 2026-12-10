@@ -18,7 +18,7 @@ A personal web tool. The user loads a GPX file and gets a 3D-printable Model: a 
 1. **Read the GPX.** Use all track segments of all tracks, merged in order. Fall back to Route points with a warning. Ignore waypoints. Follow the Track with no snapping to known paths. Smooth it at print scale and round bends tighter than the ridge, so switchbacks and GPS jitter become a smooth line (see [ADR 0003](adr/0003-trail-follows-track-height-from-terrain.md)).
 2. **Fit the Map Area.** A GPX is required. Fit the area to the Track with padding. The user can rotate it and change the padding. Zoom and pan come later. Maps without a Track come later.
 3. **Build the Terrain** from elevation tiles. Treat missing ocean tiles as sea level. Set the Trail height from the Terrain, never from GPX elevation.
-4. **Add Elements** when enabled. Each has its own toggle, height, and color. See [Elements](#elements).
+4. **Add Elements** when enabled. Each has its own toggle, height, and color. They change the height of the Terrain surface. See [Elements](#elements).
 5. **Assemble the Model.** The Base is one solid block with no seam. The Terrain rises above the Base thickness. The Nameplate is part of one wall of the Base (see [Nameplate](#nameplate)). The Trail is a raised ridge on the Terrain that follows the printed Terrain surface. In single-color mode the Trail and the Elements sink slightly into the Terrain so they fuse with it. Multi-color mode makes each Body fill volume the Terrain Body gives up, so Bodies never overlap.
 6. **Preview** in 3D with shaded relief and the Trail in orange. The preview uses no external map imagery.
 7. **Export** by mode.
@@ -41,24 +41,29 @@ A sloped plate on one wall of the Base, like a trophy plate. It is as wide as th
 - **Placement.** By default the plate goes on the wall nearest the start of the Track, so the print shows where the route begins. On a hexagon the plate snaps to the face closest to the start. On a circle it centres on the direction of the start. A setting puts the plate always on the front instead. A start at the very centre has no clear side, so the plate stays at the front.
 
 - **Slope and size.** The slope is 20° from the bed, and the front edge is 1 mm thick. The plate meets the Base at the Base thickness, so with the default 10 mm base it sticks out about 25 mm. The plate sinks 0.5 mm into the Base so the two fuse in a single-color print.
-- **Text.** Raised letters 0.6 mm high in the bundled bold font (Inter Bold, SIL Open Font License). Sizes are capital heights: the Title is 5 mm and each value row is 3 mm. Row 1 holds distance and time. Row 2 holds elevation gain, elevation loss, and max elevation. A value that is too wide shrinks to at least 2.2 mm.
+- **Text.** Raised letters 0.6 mm high in the bundled bold font (Inter Bold, SIL Open Font License). One setting, the text size, sets all the text. It is the capital height of the Title, 5 mm by default, and each value row is 60% of it (3 mm by default). Row 1 holds distance and time. Row 2 holds elevation gain, elevation loss, and max elevation.
+- **Fitting.** The text size is the largest size. A value row that is too wide breaks between its values onto more lines. When the text still does not fit the plate, all the text shrinks together, never below value rows of 2.2 mm. All value lines always share one size. A single value wider than the plate ends with "…" and a warning.
 - **Contents.** The Title starts as the GPX name and is editable. Each value (distance, Elevation gain, Elevation loss, maximum elevation, time) has a checkbox and editable text. Unchecked values disappear and the rest re-centre.
 - **Long titles.** A Title that does not fit shrinks to 65% of its size (never below 3 mm), then wraps to two lines, then ends with "…" and a warning.
 - **Colors.** The Nameplate text is its own Body in multi-color mode. Its default color is black (`#111111`), so it reads clearly on the grey plate. The plate itself uses the Base color.
 
 ## Elements
 
-Real-world features from OpenFreeMap tiles, drawn like the Mapy tourist map. At about 70 m per print millimetre, houses and roads are below the nozzle size, so the app widens them to a printable minimum and merges houses into built-up areas. On a zoomed-in map of a few kilometres, single buildings appear.
+Real-world features from OpenFreeMap tiles, drawn like a tourist map. At about 70 m per print millimetre, houses and roads are below the nozzle size, so the app draws roads, rivers, and paths at a printable width, drops areas narrower than three mesh spacings (0.9 mm by default), and merges houses into built-up areas. On a zoomed-in map of a few kilometres, single buildings appear.
+
+An Element is a small height change in the Terrain surface, not a separate solid (see [ADR 0009](adr/0009-elements-are-height-offsets.md)). The preview paints each class in its color. The single-color STL has one closed Terrain solid.
 
 | Element | Default shape | Notes |
 | --- | --- | --- |
-| Water | Recessed 0.6 mm | Lakes, ponds, rivers, and big streams. |
-| Forest | Raised 0.4 mm | Wood landcover. |
-| Towns | Raised 0.8 mm | Built-up areas and buildings. |
-| Roads | Raised 0.4 mm, wider for bigger roads | Main roads by default. |
-| Paths | Raised 0.3 mm | Thinner than the Trail. Capped in number. |
+| Water | Recessed 0.6 mm | Lake and pond areas, and rivers and canals as lines 1.2 mm wide. Streams are left out. |
+| Forest | Raised 0.3 mm | Wood landcover. |
+| Towns | Raised 0.8 mm | Residential, commercial, retail, and industrial land use, and buildings. Roads inside a town stay lower, so streets read as channels. |
+| Roads | Raised 0.5 mm, 1 mm wide, wider for bigger roads | Main roads by default (motorway to tertiary, 1.33× for the big ones). A setting adds minor and service roads (0.67×). Tunnels are left out. |
+| Paths | Raised 0.4 mm, 0.8 mm wide | Tracks and paths. Off by default, and capped to the 80 longest. The app says how many it kept. |
 
-Farmland and grass stay plain Terrain. Every Element is off by default, and the app shows how many features it hid, for example "120 minor roads hidden". A finer mesh near Elements keeps their edges sharp.
+Priority from low to high: Terrain, Forest, Towns, Water, Paths, Roads. A higher class covers a lower one, so a road crosses a lake. The Trail crosses water as a bridge: its top stays at the surface without the recess, and its sides reach down into the recess. Farmland and grass stay plain Terrain. The outer ring of the mesh stays plain, so the walls of the print stay straight.
+
+Every Element has a switch, a height or depth, and a color. Roads, Water, and Paths have a width, and roads have a detail setting. The map tile zoom is the highest zoom, up to 14, that fits the tile budget (64 tiles by default). The mesh spacing defaults to 0.3 mm, so a 150 mm hexagon exports about 0.76 million triangles and a file of about 38 MB. A map tile that fails to load leaves its part of the map empty and shows a warning. The model still builds.
 
 ## Place names
 
@@ -95,7 +100,7 @@ Every exported Body is watertight: each edge touches exactly two faces. Vitest c
 
 1. **Done:** vertical slice. GPX in, then a hexagon or circle with Terrain, Base, and Trail, then STL out. It includes Statistics, editable settings saved in the browser, a printer bed warning, and a smooth Trail.
 2. **Done:** Title, Nameplate (hexagon and circle), Base thickness, Relief multiplier, and the Start-finish marker.
-3. Elements (Water, Forest, Towns, Roads, Paths), with the finer mesh.
+3. **Done:** Elements (Water, Forest, Towns, Roads, Paths), with the finer mesh. Place names are next.
 4. Place names and the Name picker.
 5. Multi-color 3MF export, and the Paint Reference PNG.
 6. Preset import and export as JSON, and map zoom and pan.
@@ -114,10 +119,10 @@ Every exported Body is watertight: each edge touches exactly two faces. Vitest c
 Defaults the user did not confirm in the interview. Check them against `src/config/defaults.ts` and adjust.
 
 - Shape defaults to a hexagon.
-- Elements default to off. Export mode defaults to Single-color.
-- Trail height and width, and the Nameplate slope, arc, and text sizes.
+- Export mode defaults to Single-color. Water, Forest, Towns, and Roads default to on, and Paths to off.
+- Trail height and width, and the Nameplate slope, arc, and text size.
 - Moving-speed threshold and elevation smoothing window.
-- Hex colors for Terrain, Trail, Water, Forest, Towns, Roads, and the markers.
+- Hex colors for Terrain, Trail, Water, Forest, Towns, Roads, Paths, and the markers.
 
 Technical items for the next steps:
 
