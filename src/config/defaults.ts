@@ -39,7 +39,10 @@ export interface Settings {
   trail: {
     heightMm: number
     widthMm: number
+    // Removes GPS points that lie closer than this to a straight line between their neighbours.
     simplifyToleranceMm: number
+    // Rounds the path and the ridge height at print scale. Zero keeps the Track as it is, apart from bends tighter than the ridge.
+    smoothingMm: number
     // The ridge sinks this far below the Terrain surface so it fuses with the Terrain in a single-color print.
     embedMm: number
     color: string
@@ -105,7 +108,8 @@ export const DEFAULT_SETTINGS: Settings = {
   trail: {
     heightMm: 0.8,
     widthMm: 1.2,
-    simplifyToleranceMm: 0.2,
+    simplifyToleranceMm: 0.1,
+    smoothingMm: 0.8,
     embedMm: 0.3,
     color: '#FC4C02',
   },

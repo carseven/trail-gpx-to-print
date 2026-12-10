@@ -45,12 +45,8 @@ function StatsTable({ stats, settings }: { stats: TrackStats; settings: Settings
         value={stats.elevationLossM === undefined ? s.noElevation : formatElevation(stats.elevationLossM, units)}
       />
       <StatRow
-        label={s.range}
-        value={
-          stats.minElevationM === undefined || stats.maxElevationM === undefined
-            ? s.noElevation
-            : `${formatElevation(stats.minElevationM, units)} – ${formatElevation(stats.maxElevationM, units)}`
-        }
+        label={s.maxElevation}
+        value={stats.maxElevationM === undefined ? s.noElevation : formatElevation(stats.maxElevationM, units)}
       />
       <StatRow
         label={settings.stats.timeMode === 'moving' ? s.moving : s.elapsed}
@@ -283,6 +279,15 @@ export function Sidebar(props: SidebarProps) {
           step={0.1}
           value={settings.trail.heightMm}
           onChange={(v) => update((d) => void (d.trail.heightMm = v))}
+        />
+        <NumberField
+          label={strings.trail.smoothing}
+          unit="mm"
+          min={0}
+          max={5}
+          step={0.1}
+          value={settings.trail.smoothingMm}
+          onChange={(v) => update((d) => void (d.trail.smoothingMm = v))}
         />
         <ColorField
           label={strings.trail.color}

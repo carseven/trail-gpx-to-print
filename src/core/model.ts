@@ -1,15 +1,8 @@
 import type { Settings } from '../config/defaults'
 import { analyzeMesh } from './validate'
 import type { MapFrame } from './frame'
-import {
-  buildTerrainMesh,
-  buildTrailMesh,
-  createSurfaceSampler,
-  densifyPath,
-  simplifyPath,
-  terrainLayout,
-  topVertexCount,
-} from './mesh'
+import { buildTerrainMesh, buildTrailMesh, createSurfaceSampler, terrainLayout, topVertexCount } from './mesh'
+import { prepareTrailPath, trailStepMm } from './path'
 import type { Body, TriMesh } from './types'
 
 export interface ModelInfo {
@@ -26,8 +19,6 @@ export interface Model {
   bodies: Body[]
   info: ModelInfo
 }
-
-const TRAIL_SEGMENT_MM = 0.5
 
 function boundsOf(meshes: TriMesh[]): { min: number[]; max: number[] } {
   const min = [Infinity, Infinity, Infinity]
@@ -79,12 +70,19 @@ export function buildModel(
   const terrainMesh = buildTerrainMesh(layout, topZ)
   const surfaceZ = createSurfaceSampler(layout, topZ)
 
-  const path = densifyPath(simplifyPath(frame.trailMm, trail.simplifyToleranceMm), TRAIL_SEGMENT_MM)
+  const step = trailStepMm(trail.widthMm)
+  const path = prepareTrailPath(frame.trailMm, {
+    toleranceMm: trail.simplifyToleranceMm,
+    smoothingMm: trail.smoothingMm,
+    widthMm: trail.widthMm,
+    stepMm: step,
+  })
   const trailMesh = buildTrailMesh({
     path,
     widthMm: trail.widthMm,
     heightMm: trail.heightMm,
     embedMm: trail.embedMm,
+    heightSmoothing: trail.smoothingMm / step,
     surfaceZ,
   })
 

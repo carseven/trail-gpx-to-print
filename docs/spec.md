@@ -14,7 +14,7 @@ A personal web tool. The user loads a GPX file and gets a 3D-printable Model: a 
 
 ## Pipeline
 
-1. **Read the GPX.** Use all track segments of all tracks, merged in order. Fall back to Route points with a warning. Ignore waypoints. Follow the Track exactly, with no snapping to known paths. Apply only light simplification, set in print millimetres.
+1. **Read the GPX.** Use all track segments of all tracks, merged in order. Fall back to Route points with a warning. Ignore waypoints. Follow the Track with no snapping to known paths. Smooth it at print scale and round bends tighter than the ridge, so switchbacks and GPS jitter become a smooth line (see [ADR 0003](adr/0003-trail-follows-track-height-from-terrain.md)).
 2. **Fit the Map Area.** A GPX is required. Fit the area to the Track with padding. The user can rotate it and change the padding. Zoom and pan come later. Maps without a Track come later.
 3. **Build the Terrain** from elevation tiles. Treat missing ocean tiles as sea level. Set the Trail height from the Terrain, never from GPX elevation.
 4. **Add Elements** when enabled: Water recessed, Forest raised, Roads raised. Each has its own toggle and height setting.
@@ -31,7 +31,7 @@ Vertical exaggeration is automatic by default. It targets a fixed Relief and cla
 
 ## Statistics
 
-Show distance, Elevation gain, Elevation loss, minimum and maximum elevation, and time. Compute them from the GPX with smoothing and a threshold. The user picks Moving time or Elapsed time and adjusts the moving-speed filter. Hide time when the file has no timestamps. The UI shows Statistics. The Label can show them on the Plinth wall.
+Show distance, Elevation gain, Elevation loss, maximum elevation, and time. Compute them from the GPX with smoothing and a threshold. The user picks Moving time or Elapsed time and adjusts the moving-speed filter. Hide time when the file has no timestamps. The UI shows Statistics. The Label can show them on the Plinth wall.
 
 ## Label
 

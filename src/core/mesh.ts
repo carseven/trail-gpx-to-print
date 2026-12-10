@@ -1,4 +1,5 @@
 import type { ShapeKind } from '../config/defaults'
+import { smoothSeries } from './path'
 import { shapePerimeter, shapeRadiusAt } from './shape'
 import type { Point2, TriMesh } from './types'
 
@@ -106,65 +107,20 @@ export function createSurfaceSampler(layout: TerrainLayout, topZ: Float32Array):
   }
 }
 
-export function simplifyPath(path: Point2[], tolerance: number): Point2[] {
-  const deduped = path.filter((p, i) => i === 0 || Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) > 1e-6)
-  if (deduped.length < 3 || tolerance <= 0) return deduped
-  const keep = new Uint8Array(deduped.length)
-  keep[0] = 1
-  keep[deduped.length - 1] = 1
-  const stack: [number, number][] = [[0, deduped.length - 1]]
-  while (stack.length > 0) {
-    const [from, to] = stack.pop()!
-    const a = deduped[from]!
-    const b = deduped[to]!
-    const len = Math.hypot(b.x - a.x, b.y - a.y)
-    let worst = -1
-    let worstDist = tolerance
-    for (let k = from + 1; k < to; k++) {
-      const p = deduped[k]!
-      const dist =
-        len < 1e-9
-          ? Math.hypot(p.x - a.x, p.y - a.y)
-          : Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / len
-      if (dist > worstDist) {
-        worstDist = dist
-        worst = k
-      }
-    }
-    if (worst >= 0) {
-      keep[worst] = 1
-      stack.push([from, worst], [worst, to])
-    }
-  }
-  return deduped.filter((_, i) => keep[i] === 1)
-}
-
-export function densifyPath(path: Point2[], maxSegment: number): Point2[] {
-  const out: Point2[] = []
-  for (let i = 0; i < path.length; i++) {
-    const a = path[i]!
-    out.push(a)
-    const b = path[i + 1]
-    if (!b) break
-    const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / maxSegment)
-    for (let s = 1; s < steps; s++) {
-      out.push({ x: a.x + ((b.x - a.x) * s) / steps, y: a.y + ((b.y - a.y) * s) / steps })
-    }
-  }
-  return out
-}
-
 export interface TrailOptions {
   path: Point2[]
   widthMm: number
   heightMm: number
   embedMm: number
+  // Smoothing of the ridge height along the path, in path points. Zero keeps the Terrain heights as they are.
+  heightSmoothing: number
   surfaceZ: (x: number, y: number) => number
 }
 
 const MITER_LIMIT = 2
 
-// A ridge with a rectangular cross-section along the path. Its sides follow the Terrain surface.
+// A ridge with a rectangular cross-section along the path. The sides follow the Terrain surface,
+// and the ridge height is smoothed along the path so climbs and descents read as smooth lines.
 export function buildTrailMesh(opts: TrailOptions): TriMesh {
   const { path, widthMm, heightMm, embedMm, surfaceZ } = opts
   const n = path.length
@@ -179,8 +135,9 @@ export function buildTrailMesh(opts: TrailOptions): TriMesh {
     dirs.push({ x: (b.x - a.x) / len, y: (b.y - a.y) / len })
   }
 
-  // Section i holds four vertices: left-bottom, right-bottom, left-top, right-top. Left is counter-clockwise of travel.
-  const positions = new Float32Array(n * 4 * 3)
+  const edges = new Float64Array(n * 4)
+  const surfaceLeft = new Float64Array(n)
+  const surfaceRight = new Float64Array(n)
   for (let i = 0; i < n; i++) {
     const prev = dirs[Math.max(0, i - 1)]!
     const next = dirs[Math.min(n - 2, i)]!
@@ -197,14 +154,29 @@ export function buildTrailMesh(opts: TrailOptions): TriMesh {
     const cosHalf = Math.max(1 / MITER_LIMIT, nx * -next.y + ny * next.x)
     const offset = half / cosHalf
     const p = path[i]!
-    const lx = p.x + nx * offset
-    const ly = p.y + ny * offset
-    const rx = p.x - nx * offset
-    const ry = p.y - ny * offset
-    const zl = surfaceZ(lx, ly)
-    const zr = surfaceZ(rx, ry)
-    const base = i * 12
-    positions.set([lx, ly, zl - embedMm, rx, ry, zr - embedMm, lx, ly, zl + heightMm, rx, ry, zr + heightMm], base)
+    edges[i * 4] = p.x + nx * offset
+    edges[i * 4 + 1] = p.y + ny * offset
+    edges[i * 4 + 2] = p.x - nx * offset
+    edges[i * 4 + 3] = p.y - ny * offset
+    surfaceLeft[i] = surfaceZ(edges[i * 4]!, edges[i * 4 + 1]!)
+    surfaceRight[i] = surfaceZ(edges[i * 4 + 2]!, edges[i * 4 + 3]!)
+  }
+  const smoothLeft = smoothSeries(surfaceLeft, opts.heightSmoothing)
+  const smoothRight = smoothSeries(surfaceRight, opts.heightSmoothing)
+
+  // Section i holds four vertices: left-bottom, right-bottom, left-top, right-top. Left is counter-clockwise of travel.
+  // The bottom reaches the real surface wherever it is lower than the smoothed top, so the ridge never floats.
+  const positions = new Float32Array(n * 4 * 3)
+  for (let i = 0; i < n; i++) {
+    const lx = edges[i * 4]!
+    const ly = edges[i * 4 + 1]!
+    const rx = edges[i * 4 + 2]!
+    const ry = edges[i * 4 + 3]!
+    const zl = smoothLeft[i]!
+    const zr = smoothRight[i]!
+    const bl = Math.min(surfaceLeft[i]!, zl) - embedMm
+    const br = Math.min(surfaceRight[i]!, zr) - embedMm
+    positions.set([lx, ly, bl, rx, ry, br, lx, ly, zl + heightMm, rx, ry, zr + heightMm], i * 12)
   }
 
   const indices = new Uint32Array(((n - 1) * 8 + 4) * 3)

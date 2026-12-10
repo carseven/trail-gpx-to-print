@@ -3,11 +3,10 @@ import {
   buildTerrainMesh,
   buildTrailMesh,
   createSurfaceSampler,
-  densifyPath,
-  simplifyPath,
   terrainLayout,
   topVertexCount,
 } from './mesh'
+import { resamplePath } from './path'
 import { inscribedRadius, shapeRadiusAt } from './shape'
 import { analyzeMesh } from './validate'
 
@@ -64,32 +63,8 @@ describe('createSurfaceSampler', () => {
   })
 })
 
-describe('path helpers', () => {
-  it('simplifies collinear points and keeps corners', () => {
-    const path = [
-      { x: 0, y: 0 },
-      { x: 1, y: 0.01 },
-      { x: 2, y: 0 },
-      { x: 2, y: 5 },
-    ]
-    expect(simplifyPath(path, 0.1)).toEqual([path[0], path[2], path[3]])
-  })
-
-  it('densifies long segments', () => {
-    const out = densifyPath(
-      [
-        { x: 0, y: 0 },
-        { x: 3, y: 0 },
-      ],
-      1,
-    )
-    expect(out).toHaveLength(4)
-    expect(out[1]).toEqual({ x: 1, y: 0 })
-  })
-})
-
 describe('buildTrailMesh', () => {
-  const path = densifyPath(
+  const path = resamplePath(
     [
       { x: -10, y: -5 },
       { x: 0, y: 0 },
@@ -100,7 +75,7 @@ describe('buildTrailMesh', () => {
   )
 
   it('builds a closed ridge that rises above the surface', () => {
-    const mesh = buildTrailMesh({ path, widthMm: 1.2, heightMm: 0.8, embedMm: 0.3, surfaceZ: slopeZ })
+    const mesh = buildTrailMesh({ path, widthMm: 1.2, heightMm: 0.8, embedMm: 0.3, heightSmoothing: 0, surfaceZ: slopeZ })
     const analysis = analyzeMesh(mesh)
     expect(analysis.watertight).toBe(true)
     expect(analysis.volume).toBeGreaterThan(0)
@@ -108,5 +83,23 @@ describe('buildTrailMesh', () => {
     const surface = slopeZ(0, 0)
     expect(Math.max(...zs)).toBeGreaterThan(surface + 0.7)
     expect(Math.min(...zs)).toBeLessThan(surface - 0.2)
+  })
+
+  it('smooths the ridge height along the path without leaving the surface', () => {
+    const bumpy = (x: number, y: number) => slopeZ(x, y) + (Math.sin(x * 9) > 0 ? 0.6 : -0.6)
+    const topRange = (smoothing: number) => {
+      const mesh = buildTrailMesh({ path, widthMm: 1.2, heightMm: 0.8, embedMm: 0.3, heightSmoothing: smoothing, surfaceZ: bumpy })
+      let steepest = 0
+      for (let i = 1; i < path.length; i++) {
+        const before = mesh.positions[((i - 1) * 4 + 2) * 3 + 2]!
+        const after = mesh.positions[(i * 4 + 2) * 3 + 2]!
+        steepest = Math.max(steepest, Math.abs(after - before))
+      }
+      return { steepest, watertight: analyzeMesh(mesh).watertight }
+    }
+    const rough = topRange(0)
+    const smooth = topRange(4)
+    expect(smooth.steepest).toBeLessThan(rough.steepest / 2)
+    expect(smooth.watertight).toBe(true)
   })
 })
