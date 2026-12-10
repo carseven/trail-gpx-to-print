@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../config/defaults'
 import { buildPlateMesh, buildPlateText, layoutPlate, plateGeometry, plateRotation } from './nameplate'
-import { loadTestFont } from './testFont'
+import { loadBundledFont } from './font'
 import { analyzeMesh } from './validate'
 
 const DEG = Math.PI / 180
 
-const font = loadTestFont()
+const font = loadBundledFont()
 const s = DEFAULT_SETTINGS.nameplate
 const rows = [
   { items: ['36.33 km', '7 h 40 min'], separator: '   ·   ' },

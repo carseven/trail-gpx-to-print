@@ -1,7 +1,7 @@
 export const strings = {
   appTitle: 'Trail GPX to Print',
   tagline: 'Turn a GPX track into a 3D-printable terrain relief with a raised trail.',
-  privacy: 'Your GPX file stays in this browser. Only map tile coordinates reach the elevation and map services.',
+  privacy: 'Your GPX file stays in this browser. Only map tile coordinates reach the elevation service.',
 
   gpx: {
     title: 'GPX file',
@@ -88,30 +88,6 @@ export const strings = {
     simplify: 'Track simplification',
     color: 'Trail color',
   },
-  elements: {
-    title: 'Map features',
-    forest: 'Forest',
-    towns: 'Towns and buildings',
-    water: 'Water',
-    roads: 'Roads',
-    paths: 'Paths and tracks',
-    height: 'Height',
-    depth: 'Depth',
-    color: 'Color',
-    riverWidth: 'River width',
-    roadWidth: 'Road width',
-    roadDetail: 'Roads shown',
-    roadMain: 'Main roads',
-    roadAll: 'All roads',
-    pathWidth: 'Path width',
-    pathCount: 'Most paths',
-    maxZoom: 'Highest map tile zoom',
-    maxTiles: 'Most map tiles',
-    data: (zoom: number, tiles: number) => `Map data zoom ${zoom} · ${tiles} ${tiles === 1 ? 'tile' : 'tiles'}`,
-    pathsShown: (shown: number, total: number) => `Showing the ${shown} longest of ${total} paths.`,
-    someFailed: (failed: number, total: number) => `${failed} of ${total} map tiles could not be loaded. Those parts of the map are empty.`,
-    allFailed: 'The map features could not be loaded. The model has no map features until the map service answers again.',
-  },
   quality: {
     title: 'Mesh quality',
     resolution: 'Vertex spacing',
@@ -141,7 +117,7 @@ export const strings = {
   viewer: {
     empty: 'Load a GPX file to see your 3D map.',
     loading: 'Building the model…',
-    tiles: (done: number, total: number) => `Loading map tiles ${done} of ${total}…`,
+    tiles: (done: number, total: number) => `Loading elevation tiles ${done} of ${total}…`,
     size: 'Model size',
     relief: 'Relief',
     exaggeration: 'Exaggeration',
@@ -158,7 +134,5 @@ export const strings = {
   attribution: {
     terrain: 'Terrain data ©',
     mapterhorn: 'Mapterhorn',
-    map: 'Map data © OpenStreetMap contributors, via',
-    openFreeMap: 'OpenFreeMap',
   },
 } as const

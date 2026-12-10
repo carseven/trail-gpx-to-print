@@ -4,8 +4,6 @@ export type ShapeKind = 'circle' | 'hexagon'
 export type TimeMode = 'moving' | 'elapsed'
 export type ExportMode = 'single-color' | 'multi-color'
 export type Units = 'metric' | 'imperial'
-// Main roads are motorways down to tertiary roads. All adds minor and service roads.
-export type RoadDetail = 'main' | 'all'
 
 export interface Settings {
   printer: {
@@ -53,17 +51,6 @@ export interface Settings {
   mesh: {
     // Spacing between Terrain mesh vertices. Smaller values give finer detail and larger files.
     resolutionMm: number
-  }
-  // Real map features, drawn as small height changes on the Terrain. Heights are offsets from the Terrain surface.
-  elements: {
-    // Highest vector tile zoom to request. The app picks a lower zoom when the area needs more than maxTiles.
-    maxZoom: number
-    maxTiles: number
-    forest: { enabled: boolean; heightMm: number; color: string }
-    towns: { enabled: boolean; heightMm: number; color: string }
-    water: { enabled: boolean; depthMm: number; riverWidthMm: number; color: string }
-    roads: { enabled: boolean; detail: RoadDetail; widthMm: number; heightMm: number; color: string }
-    paths: { enabled: boolean; widthMm: number; heightMm: number; maxCount: number; color: string }
   }
   nameplate: {
     enabled: boolean
@@ -146,16 +133,7 @@ export const DEFAULT_SETTINGS: Settings = {
     embedMm: 0.3,
     color: '#FC4C02',
   },
-  mesh: { resolutionMm: 0.3 },
-  elements: {
-    maxZoom: 14,
-    maxTiles: 64,
-    forest: { enabled: true, heightMm: 0.3, color: '#2E7D32' },
-    towns: { enabled: true, heightMm: 0.8, color: '#D8C3A5' },
-    water: { enabled: true, depthMm: 0.6, riverWidthMm: 1.2, color: '#2F80ED' },
-    roads: { enabled: true, detail: 'main', widthMm: 1, heightMm: 0.5, color: '#F2F2F2' },
-    paths: { enabled: false, widthMm: 0.8, heightMm: 0.4, maxCount: 80, color: '#8D6E63' },
-  },
+  mesh: { resolutionMm: 0.5 },
   nameplate: {
     enabled: true,
     placement: 'start',

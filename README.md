@@ -13,7 +13,7 @@ Live site: https://carseven.github.io/trail-gpx-to-print/ (work in progress)
 
 ## Status
 
-The first slices work: load a GPX, preview the 3D relief with a trophy-style nameplate, start and finish markers, and real map features (towns, roads, forest, water, paths), edit every setting, and download a single-color STL. Place names and multi-color export are next. See [docs/spec.md](docs/spec.md) for the build order.
+The first slices work: load a GPX, preview the 3D relief with a trophy-style nameplate and start and finish markers, edit every setting, and download a single-color STL. Single Extruder Mode (separate pieces in one 3MF) is next, then multi-color export. See [docs/spec.md](docs/spec.md) for the build order.
 
 ## Docs
 
@@ -34,7 +34,7 @@ pnpm dev
 
 ## Credits
 
-Terrain data: [Mapterhorn](https://mapterhorn.com). Town, water, forest, road and path data: OpenStreetMap contributors through [OpenFreeMap](https://openfreemap.org). Nameplate font: [Inter](https://rsms.me/inter/) by The Inter Project Authors, under the SIL Open Font License (see `src/assets/fonts/Inter-OFL.txt`). Libraries: [opentype.js](https://github.com/opentypejs/opentype.js), [earcut](https://github.com/mapbox/earcut), and the Mapbox [vector-tile](https://github.com/mapbox/vector-tile-js) and [pbf](https://github.com/mapbox/pbf) readers. The idea follows [TrailPrint3D](https://trailprint3d.com). This project shares no code with it.
+Terrain data: [Mapterhorn](https://mapterhorn.com). Nameplate font: [Inter](https://rsms.me/inter/) by The Inter Project Authors, under the SIL Open Font License (see `src/assets/fonts/Inter-OFL.txt`). Libraries: [opentype.js](https://github.com/opentypejs/opentype.js) and [earcut](https://github.com/mapbox/earcut). The idea follows [TrailPrint3D](https://trailprint3d.com). This project shares no code with it.
 
 ## License
 

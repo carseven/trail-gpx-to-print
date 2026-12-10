@@ -4,7 +4,7 @@ Settled in a design interview on 2026-12-10. Terms follow [GLOSSARY.md](../GLOSS
 
 ## Goal
 
-A personal web tool. The user loads a GPX file and gets a 3D-printable Model: a standing hexagon or circle that looks like a miniature of the real map. It has Terrain, a raised Trail, real-world Elements (towns, roads, forest, water), Place names, and a trophy-style Nameplate on the Base. The primary use is one color, painted later. Multi-color is supported. The idea follows TrailPrint3D. The code is written from scratch, and Premium, puzzle, and medal features are out of scope.
+A personal web tool. The user loads a GPX file and gets a 3D-printable Model: a standing hexagon or circle that looks like a miniature of the real map. It has Terrain, a raised Trail, start and finish markers, and a trophy-style Nameplate on the Base. The primary use is one color, painted later. A single-extruder mode splits the Model into pieces for printers with one color at a time. The idea follows TrailPrint3D. The code is written from scratch, and Premium, puzzle, and medal features are out of scope.
 
 ## Principles
 
@@ -18,10 +18,9 @@ A personal web tool. The user loads a GPX file and gets a 3D-printable Model: a 
 1. **Read the GPX.** Use all track segments of all tracks, merged in order. Fall back to Route points with a warning. Ignore waypoints. Follow the Track with no snapping to known paths. Smooth it at print scale and round bends tighter than the ridge, so switchbacks and GPS jitter become a smooth line (see [ADR 0003](adr/0003-trail-follows-track-height-from-terrain.md)).
 2. **Fit the Map Area.** A GPX is required. Fit the area to the Track with padding. The user can rotate it and change the padding. Zoom and pan come later. Maps without a Track come later.
 3. **Build the Terrain** from elevation tiles. Treat missing ocean tiles as sea level. Set the Trail height from the Terrain, never from GPX elevation.
-4. **Add Elements** when enabled. Each has its own toggle, height, and color. They change the height of the Terrain surface. See [Elements](#elements).
-5. **Assemble the Model.** The Base is one solid block with no seam. The Terrain rises above the Base thickness. The Nameplate is part of one wall of the Base (see [Nameplate](#nameplate)). The Trail is a raised ridge on the Terrain that follows the printed Terrain surface. In single-color mode the Trail and the Elements sink slightly into the Terrain so they fuse with it. Multi-color mode makes each Body fill volume the Terrain Body gives up, so Bodies never overlap.
-6. **Preview** in 3D with shaded relief and the Trail in orange. The preview uses no external map imagery.
-7. **Export** by mode.
+4. **Assemble the Model.** The Base is one solid block with no seam. The Terrain rises above the Base thickness. The Nameplate is part of one wall of the Base (see [Nameplate](#nameplate)). The Trail is a raised ridge on the Terrain that follows the printed Terrain surface. In single-color mode the Trail and the markers sink slightly into the Terrain so they fuse with it. Multi-color mode makes each Body fill volume the Terrain Body gives up, so Bodies never overlap.
+5. **Preview** in 3D with shaded relief and the Trail in orange. The preview uses no external map imagery.
+6. **Export** by mode.
    - Single-color: one merged STL.
    - Multi-color: one 3MF with named Bodies and one Color Slot per Body. Warn when the Body count exceeds the Printer Profile color limit.
    - Single-color mode can show Reference colors in the preview and offers a Paint Reference PNG. The STL stays single-color.
@@ -47,28 +46,6 @@ A sloped plate on one wall of the Base, like a trophy plate. It is as wide as th
 - **Long titles.** A Title that does not fit shrinks to 65% of its size (never below 3 mm), then wraps to two lines, then ends with "…" and a warning.
 - **Colors.** The Nameplate text is its own Body in multi-color mode. Its default color is black (`#111111`), so it reads clearly on the grey plate. The plate itself uses the Base color.
 
-## Elements
-
-Real-world features from OpenFreeMap tiles, drawn like a tourist map. At about 70 m per print millimetre, houses and roads are below the nozzle size, so the app draws roads, rivers, and paths at a printable width, drops areas narrower than three mesh spacings (0.9 mm by default), and merges houses into built-up areas. On a zoomed-in map of a few kilometres, single buildings appear.
-
-An Element is a small height change in the Terrain surface, not a separate solid (see [ADR 0009](adr/0009-elements-are-height-offsets.md)). The preview paints each class in its color. The single-color STL has one closed Terrain solid.
-
-| Element | Default shape | Notes |
-| --- | --- | --- |
-| Water | Recessed 0.6 mm | Lake and pond areas, and rivers and canals as lines 1.2 mm wide. Streams are left out. |
-| Forest | Raised 0.3 mm | Wood landcover. |
-| Towns | Raised 0.8 mm | Residential, commercial, retail, and industrial land use, and buildings. Roads inside a town stay lower, so streets read as channels. |
-| Roads | Raised 0.5 mm, 1 mm wide, wider for bigger roads | Main roads by default (motorway to tertiary, 1.33× for the big ones). A setting adds minor and service roads (0.67×). Tunnels are left out. |
-| Paths | Raised 0.4 mm, 0.8 mm wide | Tracks and paths. Off by default, and capped to the 80 longest. The app says how many it kept. |
-
-Priority from low to high: Terrain, Forest, Towns, Water, Paths, Roads. A higher class covers a lower one, so a road crosses a lake. The Trail crosses water as a bridge: its top stays at the surface without the recess, and its sides reach down into the recess. Farmland and grass stay plain Terrain. The outer ring of the mesh stays plain, so the walls of the print stay straight.
-
-Every Element has a switch, a height or depth, and a color. Roads, Water, and Paths have a width, and roads have a detail setting. The map tile zoom is the highest zoom, up to 14, that fits the tile budget (64 tiles by default). The mesh spacing defaults to 0.3 mm, so a 150 mm hexagon exports about 0.76 million triangles and a file of about 38 MB. A map tile that fails to load leaves its part of the map empty and shows a warning. The model still builds.
-
-## Place names
-
-Raised letters on the Terrain, with capitals about 3 mm tall, for towns and villages (bold) and for peaks (name plus elevation). The Name picker lists the towns and peaks found in the Map Area, sorted by importance, with a search field and All / None buttons. It ticks the 6 biggest towns and the 8 highest peaks by default, and the user can tick any other name. The app places each name on a flat spot away from the Trail and from other names. The list marks a name that does not fit.
-
 ## Start-finish marker
 
 A dome marks the start and a short pillar marks the finish, at the ends of the Trail. Both are 3 mm wide, and the pillar rises 3 mm above the Terrain. The shapes sink into the Terrain so they fuse with it. If the two ends are closer than the merge distance on the print (3 mm by default), the app draws one combined marker at their midpoint: the pillar with a flat ring around its base, 0.5 mm clear of the pillar. The ring takes the start color and the pillar takes the finish color. The default colors are green for the start and red for the finish. Size, merge distance, and colors are editable.
@@ -84,13 +61,12 @@ Checked 2026-12-10 with curl from the origin `https://carseven.github.io`.
 | Use | Service | Notes |
 | --- | --- | --- |
 | Terrain | Mapterhorn `https://tiles.mapterhorn.com/{z}/{x}/{y}.webp` | Terrarium-encoded 512 px WebP, CORS `*`, global 30 m, finer in some countries. Ocean tiles return 404. |
-| Elements and Place names | OpenFreeMap TileJSON `https://tiles.openfreemap.org/planet` | OpenStreetMap vector tiles up to zoom 14, CORS `*`, no key. Layers used: `water`, `waterway`, `landcover`, `landuse`, `building` (zoom 13 and up), `transportation`, `place` (name, class, rank), `mountain_peak` (name, ele, rank). |
 
-AWS Terrain Tiles send no CORS header, so the browser cannot read them. See [ADR 0002](adr/0002-mapterhorn-for-terrain.md). The public Overpass server refused our requests, so the app does not use Overpass. See [ADR 0004](adr/0004-openfreemap-for-elements.md).
+AWS Terrain Tiles send no CORS header, so the browser cannot read them. See [ADR 0002](adr/0002-mapterhorn-for-terrain.md).
 
 Tile WebP images decode with WebCodecs `ImageDecoder`, with an `OffscreenCanvas` fallback. Browsers with fingerprint protection, such as Brave, can add noise to canvas reads. One flipped bit in the red channel of a Terrarium pixel is a 256 m error.
 
-Credit Mapterhorn, OpenFreeMap, OpenMapTiles, and OpenStreetMap contributors in the web page and in the Paint Reference PNG, never on the print.
+Credit Mapterhorn in the web page and in the Paint Reference PNG, never on the print.
 
 ## Quality gate
 
@@ -100,13 +76,13 @@ Every exported Body is watertight: each edge touches exactly two faces. Vitest c
 
 1. **Done:** vertical slice. GPX in, then a hexagon or circle with Terrain, Base, and Trail, then STL out. It includes Statistics, editable settings saved in the browser, a printer bed warning, and a smooth Trail.
 2. **Done:** Title, Nameplate (hexagon and circle), Base thickness, Relief multiplier, and the Start-finish marker.
-3. **Done:** Elements (Water, Forest, Towns, Roads, Paths), with the finer mesh. Place names are next.
-4. Place names and the Name picker.
-5. Multi-color 3MF export, and the Paint Reference PNG.
-6. Preset import and export as JSON, and map zoom and pan.
+3. Single Extruder Mode: separate pieces in one 3MF, for printers that print one color at a time.
+4. Multi-color 3MF export, and the Paint Reference PNG.
+5. Preset import and export as JSON, and map zoom and pan.
 
 ## Later
 
+- Real map features (towns with buildings, roads, forest, water) and Place names with a Name picker. The data source decision and the no-legend rule are in [ADR 0004](adr/0004-openfreemap-for-elements.md) and [ADR 0008](adr/0008-real-map-features-no-legend.md). A first attempt as height changes in the Terrain looked jagged at 0.5 mm spacing, and a second as separate solids hit non-closed meshes on real tiles, so the user paused the feature.
 - Frame or shadow-box presets, and a printed frame.
 - Maps without a Track, using a drawn Map Area.
 - Offline GeoTIFF elevation.
@@ -119,14 +95,13 @@ Every exported Body is watertight: each edge touches exactly two faces. Vitest c
 Defaults the user did not confirm in the interview. Check them against `src/config/defaults.ts` and adjust.
 
 - Shape defaults to a hexagon.
-- Export mode defaults to Single-color. Water, Forest, Towns, and Roads default to on, and Paths to off.
+- Export mode defaults to Single-color.
 - Trail height and width, and the Nameplate slope, arc, and text size.
 - Moving-speed threshold and elevation smoothing window.
-- Hex colors for Terrain, Trail, Water, Forest, Towns, Roads, Paths, and the markers.
+- Hex colors for Terrain, Trail, and the markers.
 
 Technical items for the next steps:
 
 - Which Bambu Studio 3MF metadata assigns a filament to each Body. Run a spike with an A1 export.
-- The bundled font (Inter Bold, SIL Open Font License) is decided. Glyph outlines come from `opentype.js` (MIT) and `earcut` (ISC) triangulates them. opentype.js text shaping fails on Inter, so the app lays out the text itself.
-- The vector tile zoom that matches the print resolution, and how to merge houses into built-up areas.
+- The bundled font (Inter Bold, SIL Open Font License) is inlined in the app, so it loads without the network. Glyph outlines come from `opentype.js` (MIT) and `earcut` (ISC) triangulates them. opentype.js text shaping fails on Inter, so the app lays out the text itself.
 - Slice a real export in Bambu Studio. The slice has only passed the in-app and Vitest mesh checks so far.

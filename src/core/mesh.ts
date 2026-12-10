@@ -115,8 +115,6 @@ export interface TrailOptions {
   // Smoothing of the ridge height along the path, in path points. Zero keeps the Terrain heights as they are.
   heightSmoothing: number
   surfaceZ: (x: number, y: number) => number
-  // The printed surface under the ridge, where it differs from surfaceZ. The ridge reaches down to it, so it bridges a recess such as a river.
-  floorZ?: (x: number, y: number) => number
 }
 
 const MITER_LIMIT = 2
@@ -137,12 +135,9 @@ export function buildTrailMesh(opts: TrailOptions): TriMesh {
     dirs.push({ x: (b.x - a.x) / len, y: (b.y - a.y) / len })
   }
 
-  const floorZ = opts.floorZ ?? surfaceZ
   const edges = new Float64Array(n * 4)
   const surfaceLeft = new Float64Array(n)
   const surfaceRight = new Float64Array(n)
-  const floorLeft = new Float64Array(n)
-  const floorRight = new Float64Array(n)
   for (let i = 0; i < n; i++) {
     const prev = dirs[Math.max(0, i - 1)]!
     const next = dirs[Math.min(n - 2, i)]!
@@ -165,8 +160,6 @@ export function buildTrailMesh(opts: TrailOptions): TriMesh {
     edges[i * 4 + 3] = p.y - ny * offset
     surfaceLeft[i] = surfaceZ(edges[i * 4]!, edges[i * 4 + 1]!)
     surfaceRight[i] = surfaceZ(edges[i * 4 + 2]!, edges[i * 4 + 3]!)
-    floorLeft[i] = floorZ === surfaceZ ? surfaceLeft[i]! : floorZ(edges[i * 4]!, edges[i * 4 + 1]!)
-    floorRight[i] = floorZ === surfaceZ ? surfaceRight[i]! : floorZ(edges[i * 4 + 2]!, edges[i * 4 + 3]!)
   }
   const smoothLeft = smoothSeries(surfaceLeft, opts.heightSmoothing)
   const smoothRight = smoothSeries(surfaceRight, opts.heightSmoothing)
@@ -181,8 +174,8 @@ export function buildTrailMesh(opts: TrailOptions): TriMesh {
     const ry = edges[i * 4 + 3]!
     const zl = smoothLeft[i]!
     const zr = smoothRight[i]!
-    const bl = Math.min(floorLeft[i]!, zl) - embedMm
-    const br = Math.min(floorRight[i]!, zr) - embedMm
+    const bl = Math.min(surfaceLeft[i]!, zl) - embedMm
+    const br = Math.min(surfaceRight[i]!, zr) - embedMm
     positions.set([lx, ly, bl, rx, ry, br, lx, ly, zl + heightMm, rx, ry, zr + heightMm], i * 12)
   }
 

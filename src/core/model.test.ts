@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Settings } from '../config/defaults'
-import { CLASS, elementOffsets } from './elements'
 import { planFrame } from './frame'
 import { buildModel } from './model'
 import { encodeStl } from './stl'
-import { loadTestFont } from './testFont'
+import { loadBundledFont } from './font'
 import type { TrackPoint } from './types'
 
-const font = loadTestFont()
+const font = loadBundledFont()
 const plate = {
   font,
   content: {
@@ -57,20 +56,6 @@ describe('planFrame', () => {
     expect(farthest).toBeCloseTo(apothem * 0.9, 4)
     expect(frame.bounds.west).toBeLessThan(8)
     expect(frame.bounds.east).toBeGreaterThan(8)
-  })
-
-  it('converts between print millimetres and coordinates both ways, also when rotated', () => {
-    for (const rotationDeg of [0, 70]) {
-      const frame = planFrame(loop, settingsWith({ rotationDeg }).shape)
-      for (const [x, y] of [[0, 0], [12.5, -7], [-20, 18]] as const) {
-        const back = frame.mmAt(frame.lonLatAt(x, y).lon, frame.lonLatAt(x, y).lat)
-        expect(back.x).toBeCloseTo(x, 6)
-        expect(back.y).toBeCloseTo(y, 6)
-      }
-      const start = loop[0]!
-      expect(frame.mmAt(start.lon, start.lat).x).toBeCloseTo(frame.trailMm[0]!.x, 6)
-      expect(frame.mmAt(start.lon, start.lat).y).toBeCloseTo(frame.trailMm[0]!.y, 6)
-    }
   })
 
   it('rotates the map', () => {
@@ -184,65 +169,6 @@ describe('buildModel with the Nameplate and the markers', () => {
     const long = { ...plate, content: { ...plate.content, title: 'Supercalifragilisticexpialidocious'.repeat(3) } }
     const model = buildModel(planFrame(loop, settings.shape), mountain, settings, long)
     expect(model.info.warnings.join(' ')).toContain('too long')
-  })
-})
-
-describe('buildModel with Elements', () => {
-  const settings = bareSettings({ kind: 'hexagon' })
-  const frame = planFrame(loop, settings.shape)
-  const plain = buildModel(frame, mountain, settings)
-  // Water on the west half, town on the east half, a road along the middle.
-  const field = {
-    classAt: (x: number) => (Math.abs(x) < 0.6 ? CLASS.road : x < 0 ? CLASS.water : CLASS.town),
-  }
-  const withField = buildModel(frame, mountain, settings, undefined, field)
-  const offsets = elementOffsets(settings.elements)
-
-  const terrain = (m: typeof plain) => m.bodies.find((b) => b.id === 'terrain')!
-  const trail = (m: typeof plain) => m.bodies.find((b) => b.id === 'trail')!.mesh.positions
-
-  it('keeps every body closed', () => {
-    expect(withField.bodies.every((b) => b.watertight)).toBe(true)
-  })
-
-  it('moves each Terrain vertex by the offset of its class, and leaves the outer ring and the bottom alone', () => {
-    const a = terrain(plain).mesh.positions
-    const b = terrain(withField).mesh.positions
-    const classes = terrain(withField).vertexClass!
-    expect(classes).toHaveLength(a.length / 3)
-    expect(terrain(plain).vertexClass).toBeUndefined()
-    const seen = new Set<number>()
-    for (let v = 0; v < classes.length; v++) {
-      expect(b[v * 3 + 2]! - a[v * 3 + 2]!).toBeCloseTo(offsets[classes[v]!]!, 4)
-      seen.add(classes[v]!)
-    }
-    expect([...seen].sort()).toEqual([CLASS.plain, CLASS.town, CLASS.water, CLASS.road])
-    // The bottom ring and the bottom centre are the last vertices, and they have no class.
-    const bottom = a.length / 3 - 1
-    expect(classes[bottom]).toBe(CLASS.plain)
-    expect(b[bottom * 3 + 2]).toBe(0)
-  })
-
-  it('lets the Trail cross water as a bridge: its top stays at the plain surface, and its feet reach the recess', () => {
-    const lake = buildModel(frame, mountain, settings, undefined, { classAt: () => CLASS.water })
-    const range = (positions: Float32Array) => {
-      let high = -Infinity
-      let low = Infinity
-      for (let i = 2; i < positions.length; i += 3) {
-        high = Math.max(high, positions[i]!)
-        low = Math.min(low, positions[i]!)
-      }
-      return { high, low }
-    }
-    const dry = range(trail(plain))
-    const wet = range(trail(lake))
-    expect(wet.high).toBeCloseTo(dry.high, 3)
-    expect(wet.low).toBeLessThan(dry.low - 0.3)
-    expect(lake.bodies.every((b) => b.watertight)).toBe(true)
-  })
-
-  it('is the same model without a field', () => {
-    expect(terrain(buildModel(frame, mountain, settings, undefined, undefined)).mesh.positions).toEqual(terrain(plain).mesh.positions)
   })
 })
 

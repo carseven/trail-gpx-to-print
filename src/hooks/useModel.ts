@@ -3,13 +3,12 @@ import type { Settings } from '../config/defaults'
 import type { Model } from '../core/model'
 import type { PlateContent } from '../core/nameplate'
 import type { TrackPoint } from '../core/types'
-import type { ElementsInfo, GenerateRequest, WorkerResponse } from '../worker/protocol'
+import type { GenerateRequest, WorkerResponse } from '../worker/protocol'
 
 export interface ModelResult {
   model: Model
   zoom: number
   tiles: number
-  elements: ElementsInfo | null
 }
 
 export interface ModelState {
@@ -28,12 +27,7 @@ function geometryKeyOf(settings: Settings, plate: PlateContent): string {
   const { color: _trailColor, ...trail } = settings.trail
   const { color: _plateColor, ...nameplate } = settings.nameplate
   const { startColor: _start, finishColor: _finish, ...markers } = settings.markers
-  const { forest, towns, water, roads, paths, ...tiles } = settings.elements
-  const elements = [
-    tiles,
-    ...[forest, towns, water, roads, paths].map(({ color: _color, ...rest }) => rest),
-  ]
-  return JSON.stringify([settings.shape, settings.base, terrain, trail, settings.mesh, elements, nameplate, markers, plate])
+  return JSON.stringify([settings.shape, settings.base, terrain, trail, settings.mesh, nameplate, markers, plate])
 }
 
 // Rebuilds the Model in a Web Worker whenever the Track, the Nameplate words, or a geometry setting changes.
@@ -52,7 +46,7 @@ export function useModel(points: TrackPoint[] | null, settings: Settings, plate:
         setState((s) => ({ ...s, progress: { done: message.done, total: message.total } }))
       } else if (message.type === 'done') {
         setState({
-          result: { model: message.model, zoom: message.zoom, tiles: message.tiles, elements: message.elements },
+          result: { model: message.model, zoom: message.zoom, tiles: message.tiles },
           busy: false,
           progress: null,
           error: null,

@@ -14,13 +14,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@mapbox/vector-tile": "^3.0.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "earcut": "^3.2.4",
     "fast-xml-parser": "^5.12.1",
     "opentype.js": "^2.0.0",
-    "pbf": "^5.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0"

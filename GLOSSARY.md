@@ -21,7 +21,7 @@ _Avoid_: bounding box, extent, viewport
 ### Model
 
 **Model**:
-The complete printable object: Base, Nameplate, Terrain, Trail, Start-finish marker, and any enabled Elements and Place names.
+The complete printable object: Base, Nameplate, Terrain, Trail, and Start-finish marker.
 _Avoid_: map, print, tile
 
 **Body**:
@@ -56,11 +56,11 @@ _Avoid_: path, line, route
 The marker at the ends of the Trail. A route whose two ends meet gets one combined marker.
 _Avoid_: pin, flag, waypoint
 
-**Element**:
-An optional real-world map feature drawn into the Terrain surface as a small height change: Water, Forest, Towns, Roads, or Paths. Features too small to print are widened to a printable minimum or left out.
+**Element** (not built yet):
+An optional real-world map feature, such as towns, roads, forest, or water. Features too small to print are widened to a printable minimum or left out.
 _Avoid_: layer, feature, marker
 
-**Place name**:
+**Place name** (not built yet):
 The name of a town, village, or peak, printed as raised letters on the Terrain. The user picks which names to include.
 _Avoid_: label, annotation
 

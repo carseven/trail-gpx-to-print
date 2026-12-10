@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { groupContours, extrudePolygons, cleanRing, signedArea } from './solid'
 import { ellipsize, textPolygons, textWidthMm } from './text'
-import { loadTestFont } from './testFont'
+import { loadBundledFont } from './font'
 import type { Point2 } from './types'
 import { analyzeMesh } from './validate'
 
-const font = loadTestFont()
+const font = loadBundledFont()
 const square = (x: number, y: number, size: number): Point2[] => [
   { x, y },
   { x: x + size, y },

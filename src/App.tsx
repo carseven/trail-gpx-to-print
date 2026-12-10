@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState, type DragEvent } from 'react'
 import { useSettings } from './config/storage'
-import { elementColors } from './core/elements'
 import { GpxError, parseGpx } from './core/gpx'
 import { computeStats } from './core/stats'
 import { encodeStl } from './core/stl'
@@ -84,9 +83,6 @@ function App() {
 
   const showColors = settings.export.showReferenceColors || settings.export.mode === 'multi-color'
   const paint = (color: string) => (showColors ? color : REFERENCE_FALLBACK)
-  // A string key keeps the palette array stable, so the preview recolors only when a color changes.
-  const paletteKey = elementColors(settings.elements, settings.terrain.color).join(',')
-  const palette = useMemo(() => (showColors ? paletteKey.split(',') : undefined), [showColors, paletteKey])
   const colors = {
     terrain: paint(settings.terrain.color),
     trail: paint(settings.trail.color),
@@ -120,7 +116,6 @@ function App() {
         warnings={warnings}
         plateWarnings={info?.warnings ?? []}
         markersJoined={info?.markersMerged ?? false}
-        elementsInfo={result?.elements ?? null}
         canExport={Boolean(result) && !modelState.busy}
         onFile={onFile}
         onSample={onSample}
@@ -131,7 +126,6 @@ function App() {
           <Viewer
             bodies={result.model.bodies}
             colors={colors}
-            palette={palette}
             sizeMm={settings.shape.sizeMm}
             heightMm={info.sizeMm.z}
           />
