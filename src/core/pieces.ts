@@ -121,8 +121,35 @@ function extendEnds(path: Point2[], by: number): Point2[] {
   return [{ x: first.x + head.x * by, y: first.y + head.y * by }, ...path, { x: last.x + tail.x * by, y: last.y + tail.y * by }]
 }
 
-// Single Extruder Mode. The map piece keeps the Terrain, the Nameplate, and the markers. Each piece that prints on its own
-// leaves a cutout in the map piece, wider by the fit gap, and is built to sit in it.
+interface MarkerPiece {
+  // The marker with a round foot under it, so the marker and the strip print as one solid.
+  solid: Manifold
+  // The round cutout in the map piece, wider than the foot by the fit gap.
+  cutter: Manifold
+}
+
+// A marker is a revolved shape, so its footprint is a circle. The foot reaches down to the floor of the cutout, like the strip.
+function buildMarkerPiece(wasm: Wasm, scope: ReturnType<typeof createScope>, marker: Manifold, mesh: TriMesh, settings: Settings): MarkerPiece {
+  const { min, max } = boundsOf([mesh])
+  const { gapMm, floorClearanceMm, cutDepthMm } = settings.export.pieces
+  const { embedMm } = settings.trail
+  const depth = Math.max(0.1, cutDepthMm)
+  const centre: [number, number] = [(min[0]! + max[0]!) / 2, (min[1]! + max[1]!) / 2]
+  const radius = (max[0]! - min[0]!) / 2
+  // The marker is sunk by the embed below the lowest Terrain point under it.
+  const lowest = min[2]! + embedMm
+  const footBottom = lowest - (depth - floorClearanceMm)
+  const footTop = min[2]! + Math.max(embedMm, 0.1)
+  const foot = scope.track(wasm.Manifold.cylinder(footTop - footBottom, radius, radius, 28).translate(centre[0], centre[1], footBottom))
+  const cutBottom = lowest - depth
+  const reach = radius + gapMm
+  const cutter = scope.track(wasm.Manifold.cylinder(max[2]! + CUT_ABOVE_MM - cutBottom, reach, reach, 56).translate(centre[0], centre[1], cutBottom))
+  return { solid: scope.track(wasm.Manifold.union([marker, foot])), cutter }
+}
+
+// Single Extruder Mode. The map piece keeps the Terrain and the Nameplate. Each piece that prints on its own leaves a cutout
+// in the map piece, wider by the fit gap, and is built to sit in it. The start and finish markers belong to the Trail strip,
+// so one glued piece carries the whole Trail. Without a separate strip they stay in the map piece.
 export function cutIntoPieces(wasm: Wasm, parts: ModelParts, settings: Settings): Model {
   const { model, context } = parts
   const { pieces } = settings.export
@@ -161,6 +188,8 @@ export function cutIntoPieces(wasm: Wasm, parts: ModelParts, settings: Settings)
     let base = scope.track(wasm.Manifold.union(fused))
 
     const cutters: Manifold[] = []
+    const markerSolids = markers.map((m, i) => solid(`marker ${i + 1}`, m))
+    const stripParts: Manifold[] = []
     let stripMesh: TriMesh | null = null
     if (trailSeparate) {
       const width = settings.trail.widthMm
@@ -185,20 +214,20 @@ export function cutIntoPieces(wasm: Wasm, parts: ModelParts, settings: Settings)
           }),
         ),
       )
+      stripParts.push(solid('trail strip', stripMesh))
+      markers.forEach((mesh, i) => {
+        const piece = buildMarkerPiece(wasm, scope, markerSolids[i]!, mesh, settings)
+        stripParts.push(piece.solid)
+        cutters.push(piece.cutter)
+      })
     }
     if (letters) cutters.push(solid('letter cutouts', letters.cutter))
     if (cutters.length > 0) base = scope.track(base.subtract(scope.track(wasm.Manifold.union(cutters))))
 
-    // The markers sit at the ends of the Trail. They go back into the map piece after the cut, and the strip leaves room for them.
-    let markerSolid: Manifold | null = null
-    if (markers.length > 0) {
-      markerSolid = scope.track(wasm.Manifold.union(markers.map((m, i) => solid(`marker ${i + 1}`, m))))
-      base = scope.track(wasm.Manifold.union([base, markerSolid]))
-    }
-    if (stripMesh) {
-      let strip = solid('trail strip', stripMesh)
-      if (markerSolid) strip = scope.track(strip.subtract(markerSolid))
-      stripMesh = toMesh(strip)
+    if (trailSeparate) {
+      stripMesh = toMesh(scope.track(wasm.Manifold.union(stripParts)))
+    } else if (markerSolids.length > 0) {
+      base = scope.track(wasm.Manifold.union([base, ...markerSolids]))
     }
 
     const bodies: Body[] = []

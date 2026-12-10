@@ -37,8 +37,8 @@ function settingsWith(patch: (s: Settings) => void = () => {}): Settings {
 
 let wasm: Wasm
 
-function cut(settings: Settings) {
-  const parts = buildModelParts(planFrame(loop, settings.shape), mountain, settings, plate)
+function cut(settings: Settings, track: TrackPoint[] = loop) {
+  const parts = buildModelParts(planFrame(track, settings.shape), mountain, settings, plate)
   return { parts, model: cutIntoPieces(wasm, parts, settings) }
 }
 
@@ -107,10 +107,26 @@ describe('cutIntoPieces', () => {
     expect(Math.max(...zs)).toBeCloseTo(cutDepthMm - floorClearanceMm + settings.nameplate.textHeightMm, 4)
   })
 
-  it('keeps the markers in the map piece', () => {
-    const base = solidOf(model, 'terrain')!
-    const noMarkers = solidOf(cut(settingsWith((s) => void (s.markers.enabled = false))).model, 'terrain')!
-    expect(base.volume()).toBeGreaterThan(noMarkers.volume())
+  it('puts the start and finish markers on the Trail strip, with round cutouts in the map piece', () => {
+    const stripWith = solidOf(model, 'trail')!
+    const baseWith = solidOf(model, 'terrain')!
+    const without = cut(settingsWith((s) => void (s.markers.enabled = false))).model
+    expect(stripWith.volume()).toBeGreaterThan(solidOf(without, 'trail')!.volume())
+    expect(baseWith.volume()).toBeLessThan(solidOf(without, 'terrain')!.volume())
+    // The markers fit their cutouts with the fit gap, like the rest of the strip.
+    for (const [dx, dy] of [[0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]] as const) {
+      expect(overlap(baseWith, stripWith.translate(dx, dy, 0))).toBeLessThan(0.1)
+    }
+    expect(stripWith.decompose().length).toBeLessThanOrEqual(2)
+  })
+
+  it('keeps the markers in the map piece when the Trail is not separate', () => {
+    const fused = cut(settingsWith((s) => void (s.export.pieces.trail = false))).model
+    const noMarkers = cut(settingsWith((s) => {
+      s.export.pieces.trail = false
+      s.markers.enabled = false
+    })).model
+    expect(solidOf(fused, 'terrain')!.volume()).toBeGreaterThan(solidOf(noMarkers, 'terrain')!.volume())
   })
 })
 
@@ -143,6 +159,20 @@ describe('cutIntoPieces with some pieces switched off', () => {
     expect(model.pieces!.letters).toBe(false)
     expect(model.pieces!.warnings.join(' ')).toContain('too thin')
     expect(model.bodies.every((b) => b.watertight)).toBe(true)
+  })
+
+  it('carries the shared ring and pillar of a circular route on the Trail strip as one solid', () => {
+    const circuit: TrackPoint[] = Array.from({ length: 80 }, (_, i) => {
+      const a = (i / 79) * Math.PI * 2
+      return { lat: 46.5 + 0.02 * Math.sin(a), lon: 8 + 0.03 * Math.cos(a) }
+    })
+    const { parts, model } = cut(settingsWith(), circuit)
+    expect(parts.model.info.markersMerged).toBe(true)
+    expect(model.bodies.map((b) => b.id)).toEqual(['terrain', 'trail', 'text'])
+    expect(model.bodies.every((b) => b.watertight)).toBe(true)
+    const strip = solidOf(model, 'trail')!
+    expect(strip.decompose()).toHaveLength(1)
+    expect(overlap(solidOf(model, 'terrain')!, strip)).toBeLessThan(1e-3)
   })
 
   it('cuts a circle plate too', () => {

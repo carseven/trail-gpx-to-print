@@ -86,7 +86,7 @@ The export cuts the Model into Pieces for a printer that prints one color at a t
 _Avoid_: separate mode, split mode
 
 **Piece**:
-One part that prints on its own in Single Extruder Mode: the Map piece, the Trail strip, and the Letters. The Map piece holds the Terrain, the Base, the Nameplate, and the markers.
+One part that prints on its own in Single Extruder Mode: the Map piece, the Trail strip, and the Letters. The Map piece holds the Terrain, the Base, and the Nameplate. The Trail strip carries the start and finish markers.
 _Avoid_: part, body (a Body is an overlapping solid in Single-color mode)
 
 **Cutout**:
