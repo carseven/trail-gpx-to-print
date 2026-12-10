@@ -30,12 +30,23 @@ export interface Settings {
     autoMax: number
     // Lowest Terrain point stays this far above the plinth top so recessed water never cuts into the plinth.
     minThicknessMm: number
+    color: string
+    // Highest tile zoom to request. The app picks a lower zoom when the print resolution needs less.
+    maxZoom: number
+    // Upper bound on tiles per Model, which caps memory and download size.
+    maxTiles: number
   }
   trail: {
     heightMm: number
     widthMm: number
     simplifyToleranceMm: number
+    // The ridge sinks this far below the Terrain surface so it fuses with the Terrain in a single-color print.
+    embedMm: number
     color: string
+  }
+  mesh: {
+    // Spacing between Terrain mesh vertices. Smaller values give finer detail and larger files.
+    resolutionMm: number
   }
   elements: {
     water: { enabled: boolean; depthMm: number; color: string }
@@ -87,13 +98,18 @@ export const DEFAULT_SETTINGS: Settings = {
     autoMin: 1,
     autoMax: 5,
     minThicknessMm: 1,
+    color: TERRAIN_COLOR,
+    maxZoom: 14,
+    maxTiles: 16,
   },
   trail: {
     heightMm: 0.8,
     widthMm: 1.2,
     simplifyToleranceMm: 0.2,
+    embedMm: 0.3,
     color: '#FC4C02',
   },
+  mesh: { resolutionMm: 0.5 },
   elements: {
     water: { enabled: false, depthMm: 0.6, color: '#2F80ED' },
     forest: { enabled: false, heightMm: 0.4, color: '#2E7D32' },

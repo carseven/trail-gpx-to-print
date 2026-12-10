@@ -1,0 +1,61 @@
+import { useCallback, useEffect, useState } from 'react'
+import { DEFAULT_SETTINGS, type Settings } from '../config/defaults'
+
+const STORAGE_KEY = 'trail-gpx-to-print:settings:v1'
+
+type Plain = Record<string, unknown>
+
+const isPlain = (value: unknown): value is Plain =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+// Keeps stored values that match the type of the default, so an old or damaged save never breaks the app.
+function merge<T>(defaults: T, stored: unknown): T {
+  if (!isPlain(defaults) || !isPlain(stored)) {
+    return typeof stored === typeof defaults ? (stored as T) : defaults
+  }
+  const result: Plain = {}
+  for (const key of Object.keys(defaults)) {
+    result[key] = merge(defaults[key], stored[key])
+  }
+  return result as T
+}
+
+export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): Settings {
+  const fresh = structuredClone(DEFAULT_SETTINGS)
+  try {
+    const raw = storage.getItem(STORAGE_KEY)
+    if (!raw) return fresh
+    const stored: unknown = JSON.parse(raw)
+    const merged = merge(fresh, stored)
+    const exaggeration = isPlain(stored) && isPlain(stored.terrain) ? stored.terrain.exaggeration : undefined
+    merged.terrain.exaggeration =
+      typeof exaggeration === 'number' && exaggeration > 0 ? exaggeration : exaggeration === 'auto' ? 'auto' : fresh.terrain.exaggeration
+    return merged
+  } catch {
+    return fresh
+  }
+}
+
+export function useSettings() {
+  const [settings, setSettings] = useState<Settings>(() => loadSettings())
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+    } catch {
+      // Storage can be full or blocked. The app still works without saving.
+    }
+  }, [settings])
+
+  const update = useCallback((recipe: (draft: Settings) => void) => {
+    setSettings((previous) => {
+      const draft = structuredClone(previous)
+      recipe(draft)
+      return draft
+    })
+  }, [])
+
+  const reset = useCallback(() => setSettings(structuredClone(DEFAULT_SETTINGS)), [])
+
+  return { settings, update, reset }
+}

@@ -13,7 +13,7 @@ Live site: https://carseven.github.io/trail-gpx-to-print/ (work in progress)
 
 ## Status
 
-Pre-implementation. The repo holds the spec, the glossary, the decisions, and a Vite scaffold. The first build is a vertical slice: GPX in, terrain with plinth and raised trail, STL out.
+The first slice works: load a GPX, preview the 3D relief, edit every setting, and download a single-color STL. Multi-color export, Water, Forest, Roads, and the Label are next. See [docs/spec.md](docs/spec.md) for the build order.
 
 ## Docs
 
